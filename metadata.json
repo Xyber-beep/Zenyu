@@ -1,0 +1,6 @@
+{
+  "name": "ZENYU",
+  "description": "ZENYU (静宇) — Professional 360-degree Horizon Lock camera and video stabilization application.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

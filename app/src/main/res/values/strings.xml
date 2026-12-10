@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">ZENYU</string>
+    <string name="app_chinese_name">静宇</string>
+    <string name="app_tagline">PRECISION IN EVERY FRAME</string>
+    <string name="author_credit_splash">Created by Farrel Agallant</string>
+    <string name="author_credit_footer">© 2026 ZENYU. Created by Farrel Agallant.</string>
+    <string name="nav_camera">Camera</string>
+    <string name="nav_stabilization">Stabilize</string>
+    <string name="nav_gallery">Gallery</string>
+    <string name="nav_settings">Settings</string>
+</resources>

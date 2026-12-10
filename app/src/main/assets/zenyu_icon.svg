@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <!-- Sage Green Background -->
+  <rect x="0" y="0" width="100" height="100" rx="22" fill="#78866A" />
+
+  <!-- Minimalist Rounded Camera Body -->
+  <rect x="16" y="29" width="68" height="46" rx="13" fill="#F2EEE6" />
+  <!-- Top Viewfinder / Prism Hump -->
+  <path d="M 35 29 L 40 21 C 41.2 19.3 43 18.5 45 18.5 L 55 18.5 C 57 18.5 58.8 19.3 60 21 L 65 29 Z" fill="#F2EEE6" />
+
+  <!-- Small Warm Amber Indicator -->
+  <circle cx="72" cy="39" r="3.2" fill="#D6A35D" />
+
+  <!-- Large Circular Camera Lens -->
+  <circle cx="50" cy="52" r="17.5" fill="#454E3D" />
+
+  <!-- Concentric Lens Rings -->
+  <circle cx="50" cy="52" r="13" fill="none" stroke="#B7C9A8" stroke-width="1.8" />
+  <circle cx="50" cy="52" r="7.5" fill="#292821" />
+  <circle cx="50" cy="52" r="3.5" fill="#454E3D" />
+
+  <!-- Horizontal Line Passing Through Lens (Horizon Lock Symbol) -->
+  <line x1="25" y1="52" x2="75" y2="52" stroke="#B7C9A8" stroke-width="2.2" stroke-linecap="round" />
+</svg>

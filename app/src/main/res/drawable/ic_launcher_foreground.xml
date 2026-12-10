@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Scaled into 66dp safe zone (offset 21, scale 0.66 of 100x100) -->
+    <group
+        android:translateX="21"
+        android:translateY="21"
+        android:scaleX="0.66"
+        android:scaleY="0.66">
+        <!-- Viewfinder / Prism -->
+        <path
+            android:fillColor="#F2EEE6"
+            android:pathData="M35,29 L40,21 C41.2,19.3 43,18.5 45,18.5 L55,18.5 C57,18.5 58.8,19.3 60,21 L65,29 Z" />
+        <!-- Minimalist Rounded Camera Body -->
+        <path
+            android:fillColor="#F2EEE6"
+            android:pathData="M29,29 L71,29 A13,13 0 0,1 84,42 L84,62 A13,13 0 0,1 71,75 L29,75 A13,13 0 0,1 16,62 L16,42 A13,13 0 0,1 29,29 Z" />
+        <!-- Small Warm Amber Indicator -->
+        <path
+            android:fillColor="#D6A35D"
+            android:pathData="M72,35.8 A3.2,3.2 0 1,1 71.99,35.8 Z" />
+        <!-- Large Circular Camera Lens -->
+        <path
+            android:fillColor="#454E3D"
+            android:pathData="M50,34.5 A17.5,17.5 0 1,1 49.99,34.5 Z" />
+        <!-- Concentric Outer Mint Ring -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#B7C9A8"
+            android:strokeWidth="1.8"
+            android:pathData="M50,39 A13,13 0 1,1 49.99,39 Z" />
+        <!-- Inner Lens Core -->
+        <path
+            android:fillColor="#292821"
+            android:pathData="M50,44.5 A7.5,7.5 0 1,1 49.99,44.5 Z" />
+        <path
+            android:fillColor="#454E3D"
+            android:pathData="M50,48.5 A3.5,3.5 0 1,1 49.99,48.5 Z" />
+        <!-- Horizontal Horizon Lock Line Passing Through Lens -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#B7C9A8"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:pathData="M25,52 L75,52" />
+    </group>
+</vector>
