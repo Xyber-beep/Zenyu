@@ -137,11 +137,9 @@ jobs:
             ZIPALIGN_PAGE_ARGS=(-p 4)
           fi
 
-          if ! "$BUILD_TOOLS_DIR/zipalign" -c "${ZIPALIGN_PAGE_ARGS[@]}" "$APK_PATH"; then
-            ALIGNED_TMP="$(mktemp "${RUNNER_TEMP}/aligned-XXXXXX.apk")"
-            "$BUILD_TOOLS_DIR/zipalign" -f "${ZIPALIGN_PAGE_ARGS[@]}" "$APK_PATH" "$ALIGNED_TMP"
-            mv "$ALIGNED_TMP" "$APK_PATH"
-          fi
+          ALIGNED_TMP="$(mktemp "${RUNNER_TEMP}/aligned-XXXXXX.apk")"
+          "$BUILD_TOOLS_DIR/zipalign" -f "${ZIPALIGN_PAGE_ARGS[@]}" "$APK_PATH" "$ALIGNED_TMP"
+          mv "$ALIGNED_TMP" "$APK_PATH"
 
           "$BUILD_TOOLS_DIR/apksigner" sign \
             --ks ./debug.keystore \
@@ -227,7 +225,7 @@ jobs:
             "- **GitHub Actions Run Attempt:** ${GITHUB_RUN_ATTEMPT}" \
             "- **Source Commit SHA:** ${GITHUB_SHA}" \
             "- **Purpose:** Intended for testing only (not a Play Store production release)" \
-            "- **Signing:** Signed only with a temporary debug keystore generated for this workflow run" \
+            "- **Signing:** Signed only with a temporary debug keystore generated for this workflow run (uninstall any previous ZENYU debug build before installing this APK)" \
             > "$NOTES_FILE"
 
           gh release create "$RELEASE_TAG" "$ASSET_PATH" \
