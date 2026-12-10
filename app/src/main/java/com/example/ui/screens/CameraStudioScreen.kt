@@ -1043,14 +1043,15 @@ private fun HorizonLevelOverlay(
     modeShortLabel: String,
     modifier: Modifier = Modifier,
 ) {
+    val residualAngle = if (stabilizationEnabled) {
+        // Output image is already horizon-locked; show true residual deviation using unwrapped roll
+        telemetry.unwrappedRollDegrees + telemetry.compensationDegrees
+    } else {
+        telemetry.unwrappedRollDegrees
+    }
     val animatedAngle by animateFloatAsState(
-        targetValue = if (stabilizationEnabled) {
-            // Output image is already horizon-locked; show subtle residual deviation
-            telemetry.rollDegrees + telemetry.compensationDegrees
-        } else {
-            telemetry.rollDegrees
-        },
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        targetValue = residualAngle,
+        animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "overlay_horizon_angle",
     )
 
@@ -1059,7 +1060,7 @@ private fun HorizonLevelOverlay(
             val cx = size.width / 2f
             val cy = size.height / 2f
             val span = size.minDimension * 0.28f
-            val isLevel = abs(animatedAngle) < 2.2f
+            val isLevel = abs(residualAngle % 360f) < 2.5f
 
             // Fixed center crosshair
             drawCircle(

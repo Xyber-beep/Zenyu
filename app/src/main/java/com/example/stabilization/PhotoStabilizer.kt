@@ -22,7 +22,8 @@ object PhotoStabilizer {
         compensationRad: Float,
         stabilizationEnabled: Boolean,
         cropGuardEnabled: Boolean,
-        maxCropScale: Float = 1.42f,
+        maxCropScale: Float = 1.80f,
+        isFrontCamera: Boolean = false,
     ): Bitmap {
         // First orient bitmap upright according to EXIF/CameraX ImageInfo rotation
         val upright = if (rotationDegrees != 0f) {
@@ -48,9 +49,18 @@ object PhotoStabilizer {
         val canvas = Canvas(result)
         canvas.drawRGB(26, 28, 23) // #1A1C17 boundary matte
 
+        // In Canvas (+Y down), positive rotation is clockwise.
+        // For rear upright photo: tilt CW (+roll, -compensation) requires +roll CW rotation (-compensationDeg).
+        // For unmirrored front photo: opposite rotation (+compensationDeg).
+        val canvasRotateDeg = if (isFrontCamera) {
+            Math.toDegrees(compensationRad.toDouble()).toFloat()
+        } else {
+            Math.toDegrees(-compensationRad.toDouble()).toFloat()
+        }
+
         val matrix = Matrix()
         matrix.postTranslate(-w / 2f, -h / 2f)
-        matrix.postRotate(Math.toDegrees(compensationRad.toDouble()).toFloat())
+        matrix.postRotate(canvasRotateDeg)
         matrix.postScale(appliedScale, appliedScale)
         matrix.postTranslate(w / 2f, h / 2f)
 

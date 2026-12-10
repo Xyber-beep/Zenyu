@@ -42,7 +42,7 @@ data class ZenyuSettings(
     val stabilizationMode: StabilizationMode = StabilizationMode.LOCK_360,
     val stabilizationStrength: Float = 1.0f,
     val stabilizationSmoothing: Float = 0.35f,
-    val maxCropScale: Float = 1.42f,
+    val maxCropScale: Float = 1.80f,
     val cropGuardEnabled: Boolean = true,
     val showHorizonOverlay: Boolean = true,
     val recordAudio: Boolean = true,
@@ -80,7 +80,7 @@ class SettingsRepository(private val context: Context) {
                 ?: StabilizationMode.LOCK_360,
             stabilizationStrength = (prefs[Keys.STAB_STRENGTH] ?: 1.0f).coerceIn(0f, 1f),
             stabilizationSmoothing = (prefs[Keys.STAB_SMOOTHING] ?: 0.35f).coerceIn(0f, 1f),
-            maxCropScale = (prefs[Keys.MAX_CROP_SCALE] ?: 1.42f).coerceIn(1.1f, 1.85f),
+            maxCropScale = (prefs[Keys.MAX_CROP_SCALE] ?: 1.80f).coerceIn(1.1f, 2.2f),
             cropGuardEnabled = prefs[Keys.CROP_GUARD] ?: true,
             showHorizonOverlay = prefs[Keys.HORIZON_OVERLAY] ?: true,
             recordAudio = prefs[Keys.RECORD_AUDIO] ?: true,
@@ -113,7 +113,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setMaxCropScale(scale: Float) {
-        context.zenyuDataStore.edit { it[Keys.MAX_CROP_SCALE] = scale.coerceIn(1.1f, 1.85f) }
+        context.zenyuDataStore.edit { it[Keys.MAX_CROP_SCALE] = scale.coerceIn(1.1f, 2.2f) }
     }
 
     suspend fun setCropGuardEnabled(enabled: Boolean) {

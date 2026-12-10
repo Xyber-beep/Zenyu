@@ -233,9 +233,9 @@ fun StabilizationScreen(
 
                             // Stabilized Output Frame (compensates device roll!)
                             val netAngle = if (settings.stabilizationEnabled) {
-                                telemetry.rollDegrees + telemetry.compensationDegrees
+                                telemetry.unwrappedRollDegrees + telemetry.compensationDegrees
                             } else {
-                                telemetry.rollDegrees
+                                telemetry.unwrappedRollDegrees
                             }
                             rotate(degrees = netAngle, pivot = Offset(cx, cy)) {
                                 val frameW = outerR * 0.72f
@@ -530,7 +530,7 @@ fun StabilizationScreen(
                     Slider(
                         value = settings.maxCropScale,
                         onValueChange = { viewModel.setMaxCropScale(it) },
-                        valueRange = 1.15f..1.80f,
+                        valueRange = 1.15f..2.15f,
                         colors = SliderDefaults.colors(
                             thumbColor = ZenyuDeepOlive,
                             activeTrackColor = ZenyuAmber,

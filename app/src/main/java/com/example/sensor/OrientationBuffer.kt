@@ -13,7 +13,7 @@ data class OrientationSample(
 /**
  * Thread-safe ring buffer for timestamp-synchronized camera frame & sensor orientation lookup.
  */
-class OrientationBuffer(private val capacity: Int = 256) {
+class OrientationBuffer(private val capacity: Int = 512) {
     private val lock = Any()
     private val samples = ArrayList<OrientationSample>(capacity)
 
@@ -42,19 +42,25 @@ class OrientationBuffer(private val capacity: Int = 256) {
 
     /**
      * Queries interpolated orientation sample matching [frameTimestampNs].
-     * If camera HAL timestamps differ significantly (>5s) from sensor clock domain,
-     * safely falls back to the latest low-latency sensor sample.
+     * If camera HAL timestamps are in a different clock domain (>350ms offset from sensor stream),
+     * safely falls back to the latest low-latency sensor sample rather than returning stale history.
      */
     fun sampleAt(frameTimestampNs: Long): OrientationSample? {
         synchronized(lock) {
             if (samples.isEmpty()) return null
             val last = samples.last()
-            if (frameTimestampNs <= 0L || abs(last.timestampNs - frameTimestampNs) > 5_000_000_000L) {
+            if (frameTimestampNs <= 0L || abs(last.timestampNs - frameTimestampNs) > CLOCK_DOMAIN_TOLERANCE_NS) {
                 return last
             }
             if (frameTimestampNs >= last.timestampNs) return last
             val first = samples.first()
-            if (frameTimestampNs <= first.timestampNs) return first
+            if (frameTimestampNs <= first.timestampNs) {
+                return if (last.timestampNs - frameTimestampNs <= CLOCK_DOMAIN_TOLERANCE_NS) {
+                    first
+                } else {
+                    last
+                }
+            }
 
             // Binary search for bracketing samples
             var low = 0
@@ -92,5 +98,9 @@ class OrientationBuffer(private val capacity: Int = 256) {
         if (diff > PI.toFloat()) diff -= 2f * PI.toFloat()
         if (diff < -PI.toFloat()) diff += 2f * PI.toFloat()
         return a + diff * t
+    }
+
+    companion object {
+        private const val CLOCK_DOMAIN_TOLERANCE_NS = 350_000_000L
     }
 }

@@ -11,6 +11,7 @@ import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
+import androidx.camera.core.CameraEffect
 import androidx.camera.core.SurfaceOutput
 import androidx.camera.core.SurfaceProcessor
 import androidx.camera.core.SurfaceRequest
@@ -46,19 +47,21 @@ class HorizonSurfaceProcessor(
     private var pbufferSurface: EGLSurface = EGL14.EGL_NO_SURFACE
 
     private val renderer = HorizonLockGlRenderer()
-    private var oesTextureId: Int = -1
-    private var inputSurfaceTexture: SurfaceTexture? = null
-    private var inputSurface: Surface? = null
+    private var activeOesTextureId: Int = -1
+    private var activeInputSurfaceTexture: SurfaceTexture? = null
 
     private val outputTargets = LinkedHashMap<SurfaceOutput, OutputTarget>()
     private val cameraTexMatrix = FloatArray(16)
     private val outputTexMatrix = FloatArray(16)
 
     @Volatile
-    var maxCropScale: Float = 1.42f
+    var maxCropScale: Float = 1.80f
 
     @Volatile
     var cropGuardEnabled: Boolean = true
+
+    @Volatile
+    var isFrontCamera: Boolean = false
 
     @Volatile
     private var isReleased = false
@@ -83,24 +86,32 @@ class HorizonSurfaceProcessor(
                 return@post
             }
             ensureEglInitialized()
-            if (oesTextureId == -1) {
-                oesTextureId = renderer.createOesTexture()
-            }
+            makeCurrentPbuffer()
+
+            val texId = renderer.createOesTexture()
             val resolution = request.resolution
-            val st = SurfaceTexture(oesTextureId).apply {
+            val st = SurfaceTexture(texId).apply {
                 setDefaultBufferSize(resolution.width, resolution.height)
                 setOnFrameAvailableListener(this@HorizonSurfaceProcessor, glHandler)
             }
             val surface = Surface(st)
-            inputSurfaceTexture = st
-            inputSurface = surface
+            activeOesTextureId = texId
+            activeInputSurfaceTexture = st
 
             request.provideSurface(surface, glExecutor) {
                 st.setOnFrameAvailableListener(null)
                 st.release()
                 surface.release()
-                if (inputSurfaceTexture === st) inputSurfaceTexture = null
-                if (inputSurface === surface) inputSurface = null
+                if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                    makeCurrentPbuffer()
+                    GLES20.glDeleteTextures(1, intArrayOf(texId), 0)
+                }
+                if (activeInputSurfaceTexture === st) {
+                    activeInputSurfaceTexture = null
+                }
+                if (activeOesTextureId == texId) {
+                    activeOesTextureId = -1
+                }
             }
         }
     }
@@ -124,17 +135,25 @@ class HorizonSurfaceProcessor(
                 surfaceOutput.close()
                 return@post
             }
+            val queriedW = querySurfaceDim(eglSurface, EGL14.EGL_WIDTH)
+            val queriedH = querySurfaceDim(eglSurface, EGL14.EGL_HEIGHT)
+            val width = if (queriedW > 0) queriedW else surfaceOutput.size.width
+            val height = if (queriedH > 0) queriedH else surfaceOutput.size.height
+
             outputTargets[surfaceOutput] = OutputTarget(
                 surfaceOutput = surfaceOutput,
                 eglSurface = eglSurface,
-                width = surfaceOutput.size.width,
-                height = surfaceOutput.size.height,
+                width = width,
+                height = height,
             )
         }
     }
 
     override fun onFrameAvailable(surfaceTexture: SurfaceTexture) {
-        if (isReleased) return
+        if (isReleased || surfaceTexture !== activeInputSurfaceTexture) return
+        val texId = activeOesTextureId
+        if (texId == -1) return
+
         makeCurrentPbuffer()
         try {
             surfaceTexture.updateTexImage()
@@ -146,21 +165,40 @@ class HorizonSurfaceProcessor(
 
         val compensationRad = sensorFusionEngine.getCompensationForTimestamp(frameTsNs)
         var latestMetrics = StabilizationFrameMetrics()
+        val frontCam = isFrontCamera
 
         for ((_, target) in outputTargets) {
             if (!EGL14.eglMakeCurrent(eglDisplay, target.eglSurface, target.eglSurface, eglContext)) {
                 continue
             }
             target.surfaceOutput.updateTransformMatrix(outputTexMatrix, cameraTexMatrix)
-            latestMetrics = renderer.drawFrame(
-                oesTextureId = oesTextureId,
+
+            // Front camera Preview is mirrored horizontally by CameraX (matches rear screen orientation),
+            // whereas unmirrored front VideoCapture requires opposite compensation sign.
+            val isUnmirroredFrontVideo = frontCam &&
+                (target.surfaceOutput.targets and CameraEffect.VIDEO_CAPTURE) != 0 &&
+                (target.surfaceOutput.targets and CameraEffect.PREVIEW) == 0
+            val targetCompensation = if (isUnmirroredFrontVideo) -compensationRad else compensationRad
+
+            val drawW = querySurfaceDim(target.eglSurface, EGL14.EGL_WIDTH).let {
+                if (it > 0) it else target.width
+            }
+            val drawH = querySurfaceDim(target.eglSurface, EGL14.EGL_HEIGHT).let {
+                if (it > 0) it else target.height
+            }
+
+            val metrics = renderer.drawFrame(
+                oesTextureId = texId,
                 cameraTransformMatrix = outputTexMatrix,
-                viewportWidth = target.width,
-                viewportHeight = target.height,
-                compensationRad = compensationRad,
+                viewportWidth = drawW,
+                viewportHeight = drawH,
+                compensationRad = targetCompensation,
                 maxCropScale = maxCropScale,
                 cropGuardEnabled = cropGuardEnabled,
             )
+            if ((target.surfaceOutput.targets and CameraEffect.PREVIEW) != 0 || latestMetrics.appliedCropScale == 1f) {
+                latestMetrics = metrics
+            }
             EGLExt.eglPresentationTimeANDROID(eglDisplay, target.eglSurface, frameTsNs)
             EGL14.eglSwapBuffers(eglDisplay, target.eglSurface)
         }
@@ -178,20 +216,21 @@ class HorizonSurfaceProcessor(
         isReleased = true
         glHandler.post {
             outputTargets.keys.toList().forEach { removeOutputTarget(it) }
-            inputSurfaceTexture?.setOnFrameAvailableListener(null)
-            inputSurfaceTexture?.release()
-            inputSurface?.release()
-            inputSurfaceTexture = null
-            inputSurface = null
-
-            if (oesTextureId != -1) {
-                GLES20.glDeleteTextures(1, intArrayOf(oesTextureId), 0)
-                oesTextureId = -1
+            activeInputSurfaceTexture?.setOnFrameAvailableListener(null)
+            activeInputSurfaceTexture = null
+            if (activeOesTextureId != -1) {
+                GLES20.glDeleteTextures(1, intArrayOf(activeOesTextureId), 0)
+                activeOesTextureId = -1
             }
             renderer.release()
             releaseEgl()
             glThread.quitSafely()
         }
+    }
+
+    private fun querySurfaceDim(eglSurface: EGLSurface, attribute: Int): Int {
+        val out = IntArray(1)
+        return if (EGL14.eglQuerySurface(eglDisplay, eglSurface, attribute, out, 0)) out[0] else -1
     }
 
     private fun removeOutputTarget(surfaceOutput: SurfaceOutput) {

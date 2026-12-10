@@ -3,6 +3,7 @@ package com.example.viewmodel
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import android.view.Surface
 import androidx.camera.core.ImageCapture
 import androidx.lifecycle.AndroidViewModel
@@ -104,6 +105,7 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
                 sensorFusionEngine.stabilizationMode = cfg.stabilizationMode
                 sensorFusionEngine.strength = cfg.stabilizationStrength
                 sensorFusionEngine.smoothing = cfg.stabilizationSmoothing
+                sensorFusionEngine.setHighFrequencyEnabled(cfg.highSensitivitySensorRate)
                 surfaceProcessor.maxCropScale = cfg.maxCropScale
                 surfaceProcessor.cropGuardEnabled = cfg.cropGuardEnabled
 
@@ -140,6 +142,7 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
         if (_cameraState.value.isRecording) return
         val nextRear = !_cameraState.value.isRearCamera
         sensorFusionEngine.isFrontCamera = !nextRear
+        surfaceProcessor.isFrontCamera = !nextRear
         _cameraState.value = _cameraState.value.copy(isRearCamera = nextRear)
     }
 
@@ -252,7 +255,8 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             val cfg = settings.value
-            val compRad = sensorFusionEngine.getCompensationForTimestamp(System.nanoTime())
+            val isFront = !_cameraState.value.isRearCamera
+            val compRad = sensorFusionEngine.getCompensationForTimestamp(SystemClock.elapsedRealtimeNanos())
             val stabilized = withContext(Dispatchers.Default) {
                 PhotoStabilizer.stabilizeBitmap(
                     source = bitmap,
@@ -261,6 +265,7 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
                     stabilizationEnabled = cfg.stabilizationEnabled,
                     cropGuardEnabled = cfg.cropGuardEnabled,
                     maxCropScale = cfg.maxCropScale,
+                    isFrontCamera = isFront,
                 )
             }
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
@@ -396,7 +401,7 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
 
     fun calibrateSensors() {
         sensorFusionEngine.calibrate()
-        showStatusToast("Horizon calibrated to current angle")
+        showStatusToast("Gyroscope calibrated to true level")
     }
 
     fun resetCalibration() {
