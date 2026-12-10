@@ -78,6 +78,7 @@ jobs:
               -keypass android \
               -dname "CN=Android Debug,O=Android,C=US" \
               -keyalg RSA \
+              -sigalg SHA256withRSA \
               -keysize 2048 \
               -validity 10000
           fi
@@ -122,7 +123,40 @@ jobs:
             exit 1
           fi
 
-          echo "Verified debug APK: $APK_PATH ($(wc -c < "$APK_PATH") bytes)"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS_DIR="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          if [ -z "${BUILD_TOOLS_DIR:-}" ] || [ ! -x "$BUILD_TOOLS_DIR/apksigner" ] || [ ! -x "$BUILD_TOOLS_DIR/zipalign" ]; then
+            echo "::error::Could not locate zipalign and apksigner in $SDK_ROOT/build-tools."
+            exit 1
+          fi
+
+          ZIPALIGN_HELP="$("$BUILD_TOOLS_DIR/zipalign" 2>&1 || true)"
+          if echo "$ZIPALIGN_HELP" | grep -q -- "-P "; then
+            ZIPALIGN_PAGE_ARGS=(-P 16 4)
+          else
+            ZIPALIGN_PAGE_ARGS=(-p 4)
+          fi
+
+          if ! "$BUILD_TOOLS_DIR/zipalign" -c "${ZIPALIGN_PAGE_ARGS[@]}" "$APK_PATH"; then
+            ALIGNED_TMP="$(mktemp "${RUNNER_TEMP}/aligned-XXXXXX.apk")"
+            "$BUILD_TOOLS_DIR/zipalign" -f "${ZIPALIGN_PAGE_ARGS[@]}" "$APK_PATH" "$ALIGNED_TMP"
+            mv "$ALIGNED_TMP" "$APK_PATH"
+          fi
+
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks ./debug.keystore \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            "$APK_PATH"
+
+          "$BUILD_TOOLS_DIR/zipalign" -c "${ZIPALIGN_PAGE_ARGS[@]}" "$APK_PATH"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --min-sdk-version 21 "$APK_PATH"
+
+          echo "Verified aligned & v1/v2/v3-signed debug APK: $APK_PATH ($(wc -c < "$APK_PATH") bytes)"
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
