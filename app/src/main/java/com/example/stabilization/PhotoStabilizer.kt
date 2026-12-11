@@ -46,7 +46,7 @@ object PhotoStabilizer {
 
         val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
-        canvas.drawRGB(22, 19, 30) // #16131E boundary matte (never shown when cropGuardEnabled = true)
+        canvas.drawRGB(16, 19, 16) // #101310 boundary matte (never shown when cropGuardEnabled = true)
 
         // In Canvas (+Y down), positive rotation is clockwise.
         // For rear upright photo: tilt CW (+roll, -compensation) requires +roll CW rotation (-compensationDeg).

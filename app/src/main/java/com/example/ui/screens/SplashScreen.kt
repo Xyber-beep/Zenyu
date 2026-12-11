@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,15 +47,15 @@ fun SplashScreen(
 
     LaunchedEffect(Unit) {
         visible = true
-        delay(1350L)
+        delay(1250L)
         onFinished()
     }
 
     val scale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.88f,
+        targetValue = if (visible) 1f else 0.92f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow,
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
         ),
         label = "splash_scale",
     )
@@ -86,11 +87,11 @@ fun SplashScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             ZenyuCard(
-                shape = MaterialTheme.shapes.extraLarge,
-                elevation = 4.dp,
-                contentPadding = PaddingValues(20.dp),
+                shape = RoundedCornerShape(26.dp),
+                elevation = 2.dp,
+                contentPadding = PaddingValues(18.dp),
             ) {
-                ZenyuIcon(size = 96.dp)
+                ZenyuIcon(size = 88.dp)
             }
 
             Spacer(modifier = Modifier.height(28.dp))
@@ -98,7 +99,7 @@ fun SplashScreen(
             Text(
                 text = "ZENYU",
                 style = MaterialTheme.typography.displayLarge.copy(
-                    letterSpacing = 6.sp,
+                    letterSpacing = 5.sp,
                     fontWeight = FontWeight.Bold,
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
@@ -120,10 +121,10 @@ fun SplashScreen(
             Text(
                 text = stringResource(R.string.app_tagline),
                 style = MaterialTheme.typography.labelLarge.copy(
-                    letterSpacing = 2.2.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Medium,
                 ),
-                color = MaterialTheme.colorScheme.secondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }

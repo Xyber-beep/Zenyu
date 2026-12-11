@@ -7,6 +7,7 @@ import android.os.SystemClock
 import androidx.camera.core.ImageCapture
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppThemeMode
 import com.example.data.MediaGalleryRepository
 import com.example.data.SettingsRepository
 import com.example.data.StorageSummary
@@ -418,6 +419,14 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setShowHorizonOverlay(show) }
     }
 
+    fun setShowGridOverlay(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowGridOverlay(show) }
+    }
+
+    fun setAutoFocusEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoFocusEnabled(enabled) }
+    }
+
     fun setRecordAudio(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setRecordAudio(enabled) }
     }
@@ -444,8 +453,8 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setHighSensitivitySensorRate(enabled) }
     }
 
-    fun setUseDynamicColor(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setUseDynamicColor(enabled) }
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     }
 
     fun calibrateSensors() {

@@ -96,7 +96,7 @@ class HorizonLockGlRenderer {
         if (programId == 0) initProgram()
 
         GLES20.glViewport(0, 0, viewportWidth, viewportHeight)
-        GLES20.glClearColor(0.086f, 0.075f, 0.118f, 1.0f) // #16131E
+        GLES20.glClearColor(0.063f, 0.075f, 0.063f, 1.0f) // #101310
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
         val aspect = (viewportWidth.toFloat() / viewportHeight.coerceAtLeast(1).toFloat())
@@ -195,7 +195,7 @@ class HorizonLockGlRenderer {
             varying vec2 vTexCoord;
             void main() {
                 if (vStabCoord.x < 0.0 || vStabCoord.x > 1.0 || vStabCoord.y < 0.0 || vStabCoord.y > 1.0) {
-                    gl_FragColor = vec4(0.086, 0.075, 0.118, 1.0);
+                    gl_FragColor = vec4(0.063, 0.075, 0.063, 1.0);
                 } else {
                     gl_FragColor = texture2D(sTexture, vTexCoord);
                 }

@@ -1,16 +1,17 @@
 package com.example.ui.screens
 
-import android.os.Build
 import android.text.format.Formatter
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,18 +20,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CenterFocusWeak
+import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,14 +47,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.AppThemeMode
 import com.example.data.VideoFpsOption
 import com.example.data.VideoResolutionOption
 import com.example.sensor.StabilizationMode
 import com.example.stabilization.DynamicCropEngine
-import com.example.ui.components.ZenyuCard
-import com.example.ui.components.ZenyuClickableCard
-import com.example.ui.components.ZenyuIcon
-import com.example.ui.components.ZenyuTonalBox
+import com.example.ui.components.ZenyuGroupedCard
+import com.example.ui.components.ZenyuHairlineDivider
+import com.example.ui.components.ZenyuListRow
+import com.example.ui.components.ZenyuSectionHeader
+import com.example.ui.components.ZenyuSegmentedControl
+import com.example.ui.components.ZenyuToggle
 import com.example.viewmodel.ZenyuViewModel
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -82,314 +84,264 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("settings_screen"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // Header
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ZenyuIcon(size = 40.dp)
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Camera, Stabilization & Appearance",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        // Minimal iOS-inspired Header
+        Column {
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Camera, Stabilization & Appearance",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
-        // Material You Theme Preference (Dynamic Color optional)
-        ZenyuCard(contentPadding = PaddingValues(18.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Appearance",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+        // 1. Appearance (Light / Dark / System)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ZenyuSectionHeader(title = "Appearance")
+
+            ZenyuGroupedCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Theme",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    ZenyuSegmentedControl(
+                        items = AppThemeMode.entries,
+                        selectedItem = settings.themeMode,
+                        onSelect = { viewModel.setThemeMode(it) },
+                        labelProvider = { it.label },
+                        testTagProvider = { "theme_mode_${it.id}" },
                     )
                 }
-
-                SettingsToggleRow(
-                    title = "Material You Dynamic Color",
-                    subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        "Adapt palette to wallpaper colors (off keeps ZENYU White & Purple)"
-                    } else {
-                        "Requires Android 12+; using ZENYU White & Purple palette"
-                    },
-                    checked = settings.useDynamicColor,
-                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-                    onCheckedChange = { viewModel.setUseDynamicColor(it) },
-                    testTag = "dynamic_color_switch",
-                )
             }
         }
 
-        // Camera Preferences
-        ZenyuCard(contentPadding = PaddingValues(18.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(
-                    text = "Camera Preferences",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+        // 2. Camera Preferences (Resolution, FPS, Grid, Auto Focus, Horizon Level, Audio)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ZenyuSectionHeader(title = "Camera")
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ZenyuGroupedCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Text(
                         text = "Default Video Resolution",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        VideoResolutionOption.entries.forEach { option ->
-                            val selected = settings.defaultResolution == option
-                            FilterChip(
-                                selected = selected,
-                                onClick = { viewModel.setDefaultResolution(option) },
-                                label = {
-                                    Text(
-                                        text = option.shortLabel,
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("settings_res_${option.id}"),
-                            )
-                        }
-                    }
-                }
+                    ZenyuSegmentedControl(
+                        items = VideoResolutionOption.entries,
+                        selectedItem = settings.defaultResolution,
+                        onSelect = { viewModel.setDefaultResolution(it) },
+                        labelProvider = { it.shortLabel },
+                        testTagProvider = { "settings_res_${it.id}" },
+                    )
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Default Frame Rate",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        VideoFpsOption.entries.forEach { option ->
-                            val selected = settings.defaultFps == option
-                            FilterChip(
-                                selected = selected,
-                                onClick = { viewModel.setDefaultFps(option) },
-                                label = {
-                                    Text(
-                                        text = option.label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("settings_fps_${option.fps}"),
-                            )
-                        }
-                    }
+                    ZenyuSegmentedControl(
+                        items = VideoFpsOption.entries,
+                        selectedItem = settings.defaultFps,
+                        onSelect = { viewModel.setDefaultFps(it) },
+                        labelProvider = { it.label },
+                        testTagProvider = { "settings_fps_${it.fps}" },
+                    )
                 }
 
-                SettingsToggleRow(
+                ZenyuHairlineDivider()
+
+                ZenyuListRow(
+                    title = "Grid",
+                    subtitle = "Rule-of-thirds composition lines over viewfinder",
+                    icon = Icons.Rounded.GridOn,
+                    trailing = {
+                        ZenyuToggle(
+                            checked = settings.showGridOverlay,
+                            onCheckedChange = { viewModel.setShowGridOverlay(it) },
+                            modifier = Modifier.testTag("settings_grid_switch"),
+                        )
+                    },
+                )
+
+                ZenyuHairlineDivider(indentStart = 60.dp)
+
+                ZenyuListRow(
+                    title = "Auto Focus",
+                    subtitle = "Continuous focus tracking (off locks focus until tapped)",
+                    icon = Icons.Rounded.CenterFocusWeak,
+                    trailing = {
+                        ZenyuToggle(
+                            checked = settings.autoFocusEnabled,
+                            onCheckedChange = { viewModel.setAutoFocusEnabled(it) },
+                            modifier = Modifier.testTag("settings_autofocus_switch"),
+                        )
+                    },
+                )
+
+                ZenyuHairlineDivider(indentStart = 60.dp)
+
+                ZenyuListRow(
+                    title = "Horizon Level Overlay",
+                    subtitle = "Live horizon reticle and tilt readout",
+                    icon = Icons.Rounded.Straighten,
+                    trailing = {
+                        ZenyuToggle(
+                            checked = settings.showHorizonOverlay,
+                            onCheckedChange = { viewModel.setShowHorizonOverlay(it) },
+                            modifier = Modifier.testTag("settings_horizon_switch"),
+                        )
+                    },
+                )
+
+                ZenyuHairlineDivider(indentStart = 60.dp)
+
+                ZenyuListRow(
                     title = "Record Audio",
                     subtitle = "Capture microphone audio with stabilized video",
-                    checked = settings.recordAudio,
-                    onCheckedChange = { viewModel.setRecordAudio(it) },
-                )
-
-                SettingsToggleRow(
-                    title = "Horizon Level Overlay",
-                    subtitle = "Display live reticle and tilt angle over preview",
-                    checked = settings.showHorizonOverlay,
-                    onCheckedChange = { viewModel.setShowHorizonOverlay(it) },
+                    icon = Icons.Rounded.Mic,
+                    trailing = {
+                        ZenyuToggle(
+                            checked = settings.recordAudio,
+                            onCheckedChange = { viewModel.setRecordAudio(it) },
+                            modifier = Modifier.testTag("settings_audio_switch"),
+                        )
+                    },
                 )
             }
         }
 
-        // Sensor & Stabilization Preferences
-        ZenyuCard(contentPadding = PaddingValues(18.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Sensor & Stabilization Preferences",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+        // 3. Stabilization & Sensors
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ZenyuSectionHeader(title = "Stabilization & Sensors")
+
+            ZenyuGroupedCard {
+                val activeHardware = listOfNotNull(
+                    if (telemetry.capabilities.hasGyroscope) "Gyroscope" else null,
+                    if (telemetry.capabilities.hasAccelerometer) "Accelerometer" else null,
+                    if (telemetry.capabilities.hasRotationVector) "Rotation Vector" else null,
+                ).ifEmpty { listOf("None detected") }.joinToString(" • ")
+                val maxMarginPct = DynamicCropEngine.cropScaleToMarginPercent(settings.maxCropScale)
+
+                ZenyuListRow(
+                    title = activeHardware,
+                    subtitle = "${settings.stabilizationMode.title} • Strength ${(settings.stabilizationStrength * 100).roundToInt()}% • Max Crop ${
+                        String.format(Locale.US, "%.1f%%", maxMarginPct)
+                    }",
+                    icon = Icons.Rounded.Sensors,
                 )
 
-                ZenyuTonalBox(shape = MaterialTheme.shapes.small) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "Active Hardware: " + listOfNotNull(
-                                if (telemetry.capabilities.hasGyroscope) "Gyroscope" else null,
-                                if (telemetry.capabilities.hasAccelerometer) "Accelerometer" else null,
-                                if (telemetry.capabilities.hasRotationVector) "Rotation Vector" else null,
-                            ).ifEmpty { listOf("None detected") }.joinToString(" • "),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        val maxMarginPct = DynamicCropEngine.cropScaleToMarginPercent(settings.maxCropScale)
-                        Text(
-                            text = "${settings.stabilizationMode.title} • Strength ${(settings.stabilizationStrength * 100).roundToInt()}% • Max Crop ${String.format(Locale.US, "%.1f%%", maxMarginPct)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                ZenyuHairlineDivider()
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    StabilizationMode.entries.forEach { mode ->
-                        val selected = settings.stabilizationMode == mode
-                        FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.setStabilizationMode(mode) },
-                            label = {
-                                Text(
-                                    text = mode.shortTitle,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                SettingsToggleRow(
-                    title = "High-Frequency Sensor Sampling",
-                    subtitle = "Synchronize Mahony AHRS updates with camera frame timestamps (200 Hz)",
-                    checked = settings.highSensitivitySensorRate,
-                    onCheckedChange = { viewModel.setHighSensitivitySensorRate(it) },
-                )
-            }
-        }
-
-        // Storage Information
-        ZenyuCard(contentPadding = PaddingValues(18.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.SdStorage,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Storage Information",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = "Default Stabilization Mode",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ZenyuSegmentedControl(
+                        items = StabilizationMode.entries,
+                        selectedItem = settings.stabilizationMode,
+                        onSelect = { viewModel.setStabilizationMode(it) },
+                        labelProvider = { it.shortTitle },
                     )
                 }
 
-                ZenyuTonalBox(shape = MaterialTheme.shapes.small) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StorageRow("ZENYU Captures", "${storage.zenyuCount} files")
-                        StorageRow("ZENYU Media Used", Formatter.formatShortFileSize(context, storage.zenyuBytes))
-                        StorageRow("Device Available", Formatter.formatShortFileSize(context, storage.deviceAvailableBytes))
-                    }
-                }
-            }
-        }
+                ZenyuHairlineDivider()
 
-        // About ZENYU Section
-        ZenyuClickableCard(
-            onClick = onOpenAbout,
-            contentPadding = PaddingValues(18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("settings_about_zenyu_card"),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                ZenyuListRow(
+                    title = "High-Frequency Sampling (200 Hz)",
+                    subtitle = "Synchronize Mahony AHRS updates with frame timestamps",
+                    trailing = {
+                        ZenyuToggle(
+                            checked = settings.highSensitivitySensorRate,
+                            onCheckedChange = { viewModel.setHighSensitivitySensorRate(it) },
+                            modifier = Modifier.testTag("settings_high_rate_switch"),
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "About ZENYU",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "Open About page",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
-                ZenyuTonalBox(shape = MaterialTheme.shapes.small) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StorageRow("Application Name", "ZENYU (静宇)")
-                        StorageRow("Application Category", "Camera & Video Stabilization")
-                        StorageRow("Author / Creator", "Farrel Agallant")
-                        StorageRow("Tagline", "PRECISION IN EVERY FRAME")
-                    }
-                }
-
-                Text(
-                    text = "Tap to view full About ZENYU & architecture notes",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    },
                 )
             }
         }
 
-        // Reset Settings Button
-        OutlinedButton(
-            onClick = { showResetDialog = true },
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.error,
-            ),
-            contentPadding = PaddingValues(vertical = 14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("reset_settings_button"),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.RestartAlt,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Reset All Settings to Defaults",
-                style = MaterialTheme.typography.labelLarge,
-            )
+        // 4. Storage
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ZenyuSectionHeader(title = "Storage")
+
+            ZenyuGroupedCard {
+                KeyValueSettingsRow("ZENYU Captures", "${storage.zenyuCount} files")
+                ZenyuHairlineDivider(indentStart = 16.dp)
+                KeyValueSettingsRow("Media Used", Formatter.formatShortFileSize(context, storage.zenyuBytes))
+                ZenyuHairlineDivider(indentStart = 16.dp)
+                KeyValueSettingsRow("Device Available", Formatter.formatShortFileSize(context, storage.deviceAvailableBytes))
+            }
+        }
+
+        // 5. About ZENYU
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ZenyuSectionHeader(title = "About")
+
+            ZenyuGroupedCard {
+                ZenyuListRow(
+                    title = "ZENYU (静宇)",
+                    subtitle = "PRECISION IN EVERY FRAME • Farrel Agallant",
+                    icon = Icons.Rounded.Info,
+                    onClick = onOpenAbout,
+                    modifier = Modifier.testTag("settings_about_zenyu_card"),
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open About page",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
+        }
+
+        // 6. Reset Settings
+        ZenyuGroupedCard {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 52.dp)
+                    .clickable { showResetDialog = true }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("reset_settings_button"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Reset All Settings to Defaults",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
 
         // Application Footer
@@ -438,57 +390,24 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsToggleRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true,
-    testTag: String? = null,
-) {
+private fun KeyValueSettingsRow(label: String, value: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = onCheckedChange,
-            modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier,
-        )
-    }
-}
-
-@Composable
-private fun StorageRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -36,6 +36,15 @@ enum class VideoFpsOption(
     FPS_60(60, "60 FPS"),
 }
 
+enum class AppThemeMode(
+    val id: String,
+    val label: String,
+) {
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark"),
+    SYSTEM("system", "Auto"),
+}
+
 data class ZenyuSettings(
     val defaultResolution: VideoResolutionOption = VideoResolutionOption.FHD_1080P,
     val defaultFps: VideoFpsOption = VideoFpsOption.FPS_30,
@@ -46,9 +55,11 @@ data class ZenyuSettings(
     val maxCropScale: Float = DynamicCropEngine.DEFAULT_MAX_CROP_SCALE,
     val cropGuardEnabled: Boolean = true,
     val showHorizonOverlay: Boolean = true,
+    val showGridOverlay: Boolean = false,
+    val autoFocusEnabled: Boolean = true,
     val recordAudio: Boolean = true,
     val highSensitivitySensorRate: Boolean = true,
-    val useDynamicColor: Boolean = false,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -63,15 +74,18 @@ class SettingsRepository(private val context: Context) {
         val MAX_CROP_SCALE = floatPreferencesKey("max_crop_scale")
         val CROP_GUARD = booleanPreferencesKey("crop_guard")
         val HORIZON_OVERLAY = booleanPreferencesKey("horizon_overlay")
+        val GRID_OVERLAY = booleanPreferencesKey("grid_overlay")
+        val AUTO_FOCUS = booleanPreferencesKey("auto_focus")
         val RECORD_AUDIO = booleanPreferencesKey("record_audio")
         val HIGH_SENSITIVITY_SENSOR = booleanPreferencesKey("high_sensitivity_sensor")
-        val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val settingsFlow: Flow<ZenyuSettings> = context.zenyuDataStore.data.map { prefs ->
         val resId = prefs[Keys.RESOLUTION] ?: VideoResolutionOption.FHD_1080P.id
         val fpsVal = prefs[Keys.FPS] ?: VideoFpsOption.FPS_30.fps
         val modeId = prefs[Keys.STAB_MODE] ?: StabilizationMode.LOCK_360.id
+        val themeId = prefs[Keys.THEME_MODE] ?: AppThemeMode.SYSTEM.id
 
         ZenyuSettings(
             defaultResolution = VideoResolutionOption.entries.firstOrNull { it.id == resId }
@@ -90,9 +104,11 @@ class SettingsRepository(private val context: Context) {
                 ),
             cropGuardEnabled = prefs[Keys.CROP_GUARD] ?: true,
             showHorizonOverlay = prefs[Keys.HORIZON_OVERLAY] ?: true,
+            showGridOverlay = prefs[Keys.GRID_OVERLAY] ?: false,
+            autoFocusEnabled = prefs[Keys.AUTO_FOCUS] ?: true,
             recordAudio = prefs[Keys.RECORD_AUDIO] ?: true,
             highSensitivitySensorRate = prefs[Keys.HIGH_SENSITIVITY_SENSOR] ?: true,
-            useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
+            themeMode = AppThemeMode.entries.firstOrNull { it.id == themeId } ?: AppThemeMode.SYSTEM,
         )
     }
 
@@ -137,6 +153,14 @@ class SettingsRepository(private val context: Context) {
         context.zenyuDataStore.edit { it[Keys.HORIZON_OVERLAY] = show }
     }
 
+    suspend fun setShowGridOverlay(show: Boolean) {
+        context.zenyuDataStore.edit { it[Keys.GRID_OVERLAY] = show }
+    }
+
+    suspend fun setAutoFocusEnabled(enabled: Boolean) {
+        context.zenyuDataStore.edit { it[Keys.AUTO_FOCUS] = enabled }
+    }
+
     suspend fun setRecordAudio(enabled: Boolean) {
         context.zenyuDataStore.edit { it[Keys.RECORD_AUDIO] = enabled }
     }
@@ -145,8 +169,8 @@ class SettingsRepository(private val context: Context) {
         context.zenyuDataStore.edit { it[Keys.HIGH_SENSITIVITY_SENSOR] = enabled }
     }
 
-    suspend fun setUseDynamicColor(enabled: Boolean) {
-        context.zenyuDataStore.edit { it[Keys.USE_DYNAMIC_COLOR] = enabled }
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.zenyuDataStore.edit { it[Keys.THEME_MODE] = mode.id }
     }
 
     suspend fun resetAll() {
