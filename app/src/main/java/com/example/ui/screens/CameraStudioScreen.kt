@@ -41,6 +41,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,10 +61,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.FlashAuto
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
@@ -72,9 +72,14 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -86,10 +91,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -112,20 +117,13 @@ import com.example.data.VideoResolutionOption
 import com.example.sensor.SensorTelemetryState
 import com.example.stabilization.HorizonSurfaceProcessor
 import com.example.stabilization.StabilizationFrameMetrics
-import com.example.ui.components.ClayButton
-import com.example.ui.components.ClaySurface
+import com.example.ui.components.ZenyuCard
 import com.example.ui.components.ZenyuIcon
-import com.example.ui.theme.ZenyuAmber
-import com.example.ui.theme.ZenyuBackground
-import com.example.ui.theme.ZenyuDanger
-import com.example.ui.theme.ZenyuDeepOlive
-import com.example.ui.theme.ZenyuMint
-import com.example.ui.theme.ZenyuPrimary
-import com.example.ui.theme.ZenyuSecondaryText
-import com.example.ui.theme.ZenyuSurface
-import com.example.ui.theme.ZenyuText
+import com.example.ui.theme.ZenyuOnWarningContainer
+import com.example.ui.theme.ZenyuSuccess
+import com.example.ui.theme.ZenyuTertiary
 import com.example.ui.theme.ZenyuViewfinderBackdrop
-import com.example.ui.theme.ZenyuWhite
+import com.example.ui.theme.ZenyuWarningContainer
 import com.example.viewmodel.CaptureMode
 import com.example.viewmodel.ZenyuViewModel
 import java.util.Locale
@@ -189,7 +187,6 @@ fun CameraStudioScreen(
         }
     }
 
-    // Bind camera objects
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var imageCaptureUseCase by remember { mutableStateOf<ImageCapture?>(null) }
@@ -197,17 +194,14 @@ fun CameraStudioScreen(
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var retryCounter by remember { mutableStateOf(0) }
 
-    // Synchronize zoom ratio smoothly
     LaunchedEffect(cameraState.zoomRatio, boundCamera) {
         boundCamera?.cameraControl?.setZoomRatio(cameraState.zoomRatio)
     }
 
-    // Synchronize flash mode on ImageCapture
     LaunchedEffect(cameraState.flashMode, imageCaptureUseCase) {
         imageCaptureUseCase?.flashMode = cameraState.flashMode
     }
 
-    // Rebind CameraX whenever lens, resolution, FPS, permission, or retryCounter changes
     DisposableEffect(
         hasCameraPermission,
         previewView,
@@ -330,7 +324,6 @@ fun CameraStudioScreen(
                             .build()
                         cameraProvider.bindToLifecycle(lifecycleOwner, selector, group)
                     } catch (_: Exception) {
-                        // Graceful fallback if device HAL rejects CameraEffect on one use case
                         gpuActive = false
                         cameraProvider.unbindAll()
                         cameraProvider.bindToLifecycle(
@@ -461,7 +454,7 @@ fun CameraStudioScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZenyuBackground)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("camera_studio_screen"),
@@ -474,64 +467,75 @@ fun CameraStudioScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Brand Pill + Sensor Status
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(ZenyuSurface)
-                    .border(1.dp, ZenyuWhite.copy(alpha = 0.8f), RoundedCornerShape(20.dp))
-                    .clickable(onClick = onOpenStabilization)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .testTag("header_sensor_pill"),
+            Surface(
+                onClick = onOpenStabilization,
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.testTag("header_sensor_pill"),
             ) {
-                ZenyuIcon(size = 24.dp)
-                Spacer(modifier = Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = "ZENYU 静宇",
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
-                        color = ZenyuText,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val dotColor = when {
-                            !settings.stabilizationEnabled -> ZenyuSecondaryText
-                            telemetry.capabilities.full360Accurate -> ZenyuPrimary
-                            telemetry.capabilities.hasAccelerometer -> ZenyuAmber
-                            else -> ZenyuDanger
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(dotColor)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                ) {
+                    ZenyuIcon(size = 24.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
                         Text(
-                            text = if (settings.stabilizationEnabled) {
-                                telemetry.statusLabel
-                            } else {
-                                "Stabilization Off"
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = ZenyuSecondaryText,
+                            text = "ZENYU 静宇",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val dotColor = when {
+                                !settings.stabilizationEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                                telemetry.capabilities.full360Accurate -> ZenyuSuccess
+                                telemetry.capabilities.hasAccelerometer -> ZenyuTertiary
+                                else -> MaterialTheme.colorScheme.error
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (settings.stabilizationEnabled) {
+                                    telemetry.statusLabel
+                                } else {
+                                    "Stabilization Off"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
 
-            // Right Action Buttons: Flash & Camera Flip
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (cameraState.hasFlashUnit) {
-                    ClayButton(
+                    FilledTonalIconButton(
                         onClick = { viewModel.cycleFlashMode() },
-                        cornerRadius = 18.dp,
-                        contentPadding = PaddingValues(10.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (cameraState.flashMode == ImageCapture.FLASH_MODE_OFF) {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (cameraState.flashMode == ImageCapture.FLASH_MODE_OFF) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                        ),
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .testTag("flash_toggle_button"),
                     ) {
                         val flashIcon = when (cameraState.flashMode) {
@@ -542,29 +546,25 @@ fun CameraStudioScreen(
                         Icon(
                             imageVector = flashIcon,
                             contentDescription = "Toggle flash",
-                            tint = if (cameraState.flashMode == ImageCapture.FLASH_MODE_OFF) {
-                                ZenyuDeepOlive
-                            } else {
-                                ZenyuAmber
-                            },
                             modifier = Modifier.size(20.dp),
                         )
                     }
                 }
 
-                ClayButton(
+                FilledTonalIconButton(
                     onClick = { viewModel.toggleCameraLens() },
                     enabled = !cameraState.isRecording && cameraState.hasFrontCamera && cameraState.hasBackCamera,
-                    cornerRadius = 18.dp,
-                    contentPadding = PaddingValues(10.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .testTag("switch_camera_button"),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Cameraswitch,
                         contentDescription = "Switch front and rear camera",
-                        tint = ZenyuDeepOlive,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -572,14 +572,10 @@ fun CameraStudioScreen(
         }
 
         // Main Viewfinder Area (Occupies largest visual area)
-        Box(
+        Surface(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .shadow(10.dp, RoundedCornerShape(28.dp))
-                .clip(RoundedCornerShape(28.dp))
-                .background(ZenyuViewfinderBackdrop)
-                .border(1.5.dp, ZenyuWhite.copy(alpha = 0.65f), RoundedCornerShape(28.dp))
                 .pointerInput(cameraState.minZoomRatio, cameraState.maxZoomRatio) {
                     detectTransformGestures { _, _, zoomChange, _ ->
                         if (zoomChange != 1f) {
@@ -587,6 +583,10 @@ fun CameraStudioScreen(
                         }
                     }
                 },
+            shape = MaterialTheme.shapes.extraLarge,
+            color = ZenyuViewfinderBackdrop,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 2.dp,
         ) {
             when {
                 !hasCameraPermission -> {
@@ -610,230 +610,259 @@ fun CameraStudioScreen(
                 }
 
                 else -> {
-                    AndroidView(
-                        factory = { ctx ->
-                            PreviewView(ctx).apply {
-                                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                                scaleType = PreviewView.ScaleType.FILL_CENTER
-                            }.also { previewView = it }
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-
-                    // Live Horizon Level Indicator Overlay
-                    if (settings.showHorizonOverlay) {
-                        HorizonLevelOverlay(
-                            telemetry = telemetry,
-                            frameMetrics = frameMetrics,
-                            stabilizationEnabled = settings.stabilizationEnabled,
-                            modeShortLabel = settings.stabilizationMode.shortTitle,
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AndroidView(
+                            factory = { ctx ->
+                                PreviewView(ctx).apply {
+                                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                                    scaleType = PreviewView.ScaleType.FILL_CENTER
+                                }.also { previewView = it }
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
-                    }
 
-                    // Top-center Recording Timer or GPU Pipeline Pill
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (cameraState.isRecording) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(ZenyuText.copy(alpha = 0.78f))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                                    .testTag("recording_timer_pill"),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(ZenyuDanger)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = formatDurationMs(cameraState.recordingDurationMs),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = ZenyuWhite,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "${cameraState.selectedResolution.shortLabel} • ${cameraState.selectedFps.fps}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ZenyuMint,
-                                )
-                            }
-                        } else {
-                            // Subtle pipeline & mode readout pill
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(ZenyuText.copy(alpha = 0.52f))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            ) {
-                                Text(
-                                    text = if (cameraState.gpuEffectActive) {
-                                        "GPU HORIZON • ${settings.stabilizationMode.shortTitle}"
-                                    } else {
-                                        "CAMERA READY • ${settings.stabilizationMode.shortTitle}"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ZenyuMint,
-                                )
-                            }
+                        // Live Horizon Level Indicator Overlay
+                        if (settings.showHorizonOverlay) {
+                            HorizonLevelOverlay(
+                                telemetry = telemetry,
+                                frameMetrics = frameMetrics,
+                                stabilizationEnabled = settings.stabilizationEnabled,
+                                modeShortLabel = settings.stabilizationMode.shortTitle,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
 
-                        // Margin Warning Banner when requested tilt correction exceeds crop margin
-                        AnimatedVisibility(
-                            visible = settings.stabilizationEnabled && frameMetrics.marginExceeded,
-                            enter = fadeIn(),
-                            exit = fadeOut(),
+                        // Top-center Recording Timer, Status & Dynamic Crop Warnings
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(ZenyuAmber.copy(alpha = 0.92f))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    .testTag("margin_warning_banner"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WarningAmber,
-                                    contentDescription = "Margin limit warning",
-                                    tint = ZenyuText,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "Crop Margin Limit (${String.format(Locale.US, "%.2f", frameMetrics.requiredCropScale)}×)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ZenyuText,
-                                )
-                            }
-                        }
-                    }
-
-                    // Bottom Viewfinder Overlay: Resolution/FPS + Zoom Pills
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        // Resolution & FPS selectors (Video mode)
-                        if (cameraState.captureMode == CaptureMode.VIDEO && !cameraState.isRecording) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(ZenyuText.copy(alpha = 0.56f))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                cameraState.supportedResolutions.forEach { res ->
-                                    val selected = cameraState.selectedResolution == res
-                                    Text(
-                                        text = res.shortLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) ZenyuText else ZenyuWhite,
+                            if (cameraState.isRecording) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(MaterialTheme.shapes.medium)
+                                        .background(ZenyuViewfinderBackdrop.copy(alpha = 0.82f))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        .testTag("recording_timer_pill"),
+                                ) {
+                                    Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(if (selected) ZenyuMint else Color.Transparent)
-                                            .clickable { viewModel.setResolution(res) }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                            .testTag("res_chip_${res.id}"),
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.error)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = formatDurationMs(cameraState.recordingDurationMs),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "${cameraState.selectedResolution.shortLabel} • ${cameraState.selectedFps.fps}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
                                     )
                                 }
-                                Box(
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .width(1.dp)
-                                        .height(14.dp)
-                                        .background(ZenyuWhite.copy(alpha = 0.3f))
-                                )
-                                VideoFpsOption.entries.forEach { fps ->
-                                    val supported = fps == VideoFpsOption.FPS_30 || cameraState.supports60Fps
-                                    if (supported) {
-                                        val selected = cameraState.selectedFps == fps
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(ZenyuViewfinderBackdrop.copy(alpha = 0.62f))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                ) {
+                                    Text(
+                                        text = if (cameraState.gpuEffectActive) {
+                                            "GPU HORIZON • ${settings.stabilizationMode.shortTitle} • CROP ${
+                                                String.format(Locale.US, "%.0f%%", frameMetrics.appliedCropMarginPercent)
+                                            }"
+                                        } else {
+                                            "CAMERA READY • ${settings.stabilizationMode.shortTitle}"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    )
+                                }
+                            }
+
+                            AnimatedVisibility(
+                                visible = settings.stabilizationEnabled && frameMetrics.marginExceeded,
+                                enter = fadeIn(),
+                                exit = fadeOut(),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(ZenyuWarningContainer.copy(alpha = 0.96f))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .testTag("margin_warning_banner"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = "Margin limit warning",
+                                        tint = ZenyuOnWarningContainer,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Margin ${String.format(Locale.US, "%.0f%%", frameMetrics.maxAllowedMarginPercent)} limit — correction reduced",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ZenyuOnWarningContainer,
+                                    )
+                                }
+                            }
+                        }
+
+                        // Bottom Viewfinder Overlay: Resolution/FPS + Zoom Pills
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (cameraState.captureMode == CaptureMode.VIDEO && !cameraState.isRecording) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(MaterialTheme.shapes.medium)
+                                        .background(ZenyuViewfinderBackdrop.copy(alpha = 0.65f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    cameraState.supportedResolutions.forEach { res ->
+                                        val selected = cameraState.selectedResolution == res
                                         Text(
-                                            text = "${fps.fps} FPS",
+                                            text = res.shortLabel,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (selected) ZenyuText else ZenyuWhite,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                Color.White
+                                            },
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (selected) ZenyuAmber else Color.Transparent)
-                                                .clickable { viewModel.setFps(fps) }
+                                                .clip(MaterialTheme.shapes.extraSmall)
+                                                .background(
+                                                    if (selected) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        Color.Transparent
+                                                    }
+                                                )
+                                                .clickable { viewModel.setResolution(res) }
                                                 .padding(horizontal = 8.dp, vertical = 4.dp)
-                                                .testTag("fps_chip_${fps.fps}"),
+                                                .testTag("res_chip_${res.id}"),
                                         )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .width(1.dp)
+                                            .height(14.dp)
+                                            .background(Color.White.copy(alpha = 0.3f))
+                                    )
+                                    VideoFpsOption.entries.forEach { fps ->
+                                        val supported = fps == VideoFpsOption.FPS_30 || cameraState.supports60Fps
+                                        if (supported) {
+                                            val selected = cameraState.selectedFps == fps
+                                            Text(
+                                                text = "${fps.fps} FPS",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    Color.White
+                                                },
+                                                modifier = Modifier
+                                                    .clip(MaterialTheme.shapes.extraSmall)
+                                                    .background(
+                                                        if (selected) {
+                                                            MaterialTheme.colorScheme.primaryContainer
+                                                        } else {
+                                                            Color.Transparent
+                                                        }
+                                                    )
+                                                    .clickable { viewModel.setFps(fps) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    .testTag("fps_chip_${fps.fps}"),
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        // Zoom Control Chips
-                        val zoomSteps = remember(cameraState.minZoomRatio, cameraState.maxZoomRatio) {
-                            buildList {
-                                if (cameraState.minZoomRatio < 0.85f) add(cameraState.minZoomRatio)
-                                add(1.0f)
-                                if (cameraState.maxZoomRatio >= 2.0f) add(2.0f)
-                                if (cameraState.maxZoomRatio >= 3.0f) add(3.0f)
+                            val zoomSteps = remember(cameraState.minZoomRatio, cameraState.maxZoomRatio) {
+                                buildList {
+                                    if (cameraState.minZoomRatio < 0.85f) add(cameraState.minZoomRatio)
+                                    add(1.0f)
+                                    if (cameraState.maxZoomRatio >= 2.0f) add(2.0f)
+                                    if (cameraState.maxZoomRatio >= 3.0f) add(3.0f)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(MaterialTheme.shapes.large)
+                                    .background(ZenyuViewfinderBackdrop.copy(alpha = 0.65f))
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                zoomSteps.forEach { z ->
+                                    val isCurrent = abs(cameraState.zoomRatio - z) < 0.15f
+                                    val label = if (z < 1f) {
+                                        String.format(Locale.US, "%.1fx", z)
+                                    } else {
+                                        "${z.toInt()}x"
+                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isCurrent) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            Color.White
+                                        },
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isCurrent) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    Color.Transparent
+                                                }
+                                            )
+                                            .clickable { viewModel.setZoomRatio(z) }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                }
                             }
                         }
-                        Row(
+
+                        // Status toast overlay
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = cameraState.statusToast != null,
+                            enter = fadeIn(),
+                            exit = fadeOut(),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(ZenyuText.copy(alpha = 0.56f))
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                .align(Alignment.Center)
+                                .padding(horizontal = 24.dp),
                         ) {
-                            zoomSteps.forEach { z ->
-                                val isCurrent = abs(cameraState.zoomRatio - z) < 0.15f
-                                val label = if (z < 1f) {
-                                    String.format(Locale.US, "%.1fx", z)
-                                } else {
-                                    "${z.toInt()}x"
-                                }
+                            Surface(
+                                color = ZenyuViewfinderBackdrop.copy(alpha = 0.86f),
+                                shape = MaterialTheme.shapes.medium,
+                            ) {
                                 Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (isCurrent) ZenyuText else ZenyuWhite,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(if (isCurrent) ZenyuSurface else Color.Transparent)
-                                        .clickable { viewModel.setZoomRatio(z) }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    text = cameraState.statusToast ?: "",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                 )
                             }
-                        }
-                    }
-
-                    // Status toast overlay
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = cameraState.statusToast != null,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = 24.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(ZenyuText.copy(alpha = 0.82f))
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
-                        ) {
-                            Text(
-                                text = cameraState.statusToast ?: "",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ZenyuSurface,
-                            )
                         }
                     }
                 }
@@ -842,63 +871,69 @@ fun CameraStudioScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Bottom Tactile Clay Control Deck
-        ClaySurface(
-            cornerRadius = 26.dp,
-            elevation = 8.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        // Bottom Material 3 Camera Control Deck
+        ZenyuCard(
+            shape = MaterialTheme.shapes.large,
+            elevation = 2.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            // Capture Mode Switcher (PHOTO / VIDEO)
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Capture Mode Switcher (PHOTO / VIDEO)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CaptureMode.entries.forEach { mode ->
-                        val active = cameraState.captureMode == mode
+                CaptureMode.entries.forEach { mode ->
+                    val active = cameraState.captureMode == mode
+                    Surface(
+                        onClick = { if (!cameraState.isRecording) viewModel.setCaptureMode(mode) },
+                        enabled = !cameraState.isRecording,
+                        shape = MaterialTheme.shapes.small,
+                        color = if (active) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            Color.Transparent
+                        },
+                        modifier = Modifier.testTag("capture_mode_${mode.name.lowercase()}"),
+                    ) {
                         Text(
                             text = mode.name,
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 letterSpacing = 1.2.sp,
                             ),
-                            color = if (active) ZenyuDeepOlive else ZenyuSecondaryText,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (active) ZenyuMint.copy(alpha = 0.5f) else Color.Transparent)
-                                .clickable(enabled = !cameraState.isRecording) {
-                                    viewModel.setCaptureMode(mode)
-                                }
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                                .testTag("capture_mode_${mode.name.lowercase()}"),
+                            color = if (active) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-                // Main Shutter Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            // Main Shutter Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Left: Latest Gallery Thumbnail
+                val latestItem = galleryItems.firstOrNull()
+                Surface(
+                    onClick = onOpenGallery,
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .size(52.dp)
+                        .testTag("camera_gallery_shortcut"),
                 ) {
-                    // Left: Latest Gallery Thumbnail
-                    val latestItem = galleryItems.firstOrNull()
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(ZenyuBackground)
-                            .border(1.5.dp, ZenyuWhite, RoundedCornerShape(16.dp))
-                            .clickable(onClick = onOpenGallery)
-                            .testTag("camera_gallery_shortcut"),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                         if (latestItem != null && latestItem.mediaType == MediaType.PHOTO) {
                             AsyncImage(
                                 model = latestItem.uri,
@@ -910,62 +945,65 @@ fun CameraStudioScreen(
                             Icon(
                                 imageVector = Icons.Rounded.PhotoLibrary,
                                 contentDescription = "Open gallery",
-                                tint = ZenyuDeepOlive,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(24.dp),
                             )
                         }
                     }
+                }
 
-                    // Center: Prominent Circular One-Handed Capture / Record Button
-                    ShutterClayButton(
-                        isVideoMode = cameraState.captureMode == CaptureMode.VIDEO,
-                        isRecording = cameraState.isRecording,
-                        isCapturingPhoto = cameraState.isCapturingPhoto,
-                        enabled = hasCameraPermission && cameraState.cameraBound,
-                        onClick = {
-                            if (cameraState.captureMode == CaptureMode.PHOTO) {
-                                takePhoto()
-                            } else {
-                                toggleVideoRecording()
-                            }
-                        },
-                    )
-
-                    // Right: Quick Horizon Lock Toggle
-                    ClayButton(
-                        onClick = { viewModel.toggleStabilization() },
-                        cornerRadius = 18.dp,
-                        containerColor = if (settings.stabilizationEnabled) {
-                            ZenyuMint.copy(alpha = 0.55f)
+                // Center: Prominent Circular One-Handed Capture / Record Button
+                ShutterM3Button(
+                    isVideoMode = cameraState.captureMode == CaptureMode.VIDEO,
+                    isRecording = cameraState.isRecording,
+                    isCapturingPhoto = cameraState.isCapturingPhoto,
+                    enabled = hasCameraPermission && cameraState.cameraBound,
+                    onClick = {
+                        if (cameraState.captureMode == CaptureMode.PHOTO) {
+                            takePhoto()
                         } else {
-                            ZenyuBackground
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .size(width = 64.dp, height = 52.dp)
-                            .testTag("quick_horizon_lock_toggle"),
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = if (settings.stabilizationEnabled) {
-                                    Icons.Rounded.Lock
-                                } else {
-                                    Icons.Rounded.LockOpen
-                                },
-                                contentDescription = "Toggle Horizon Lock",
-                                tint = if (settings.stabilizationEnabled) ZenyuDeepOlive else ZenyuSecondaryText,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = if (settings.stabilizationEnabled) {
-                                    settings.stabilizationMode.shortTitle
-                                } else {
-                                    "OFF"
-                                },
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = if (settings.stabilizationEnabled) ZenyuDeepOlive else ZenyuSecondaryText,
-                            )
+                            toggleVideoRecording()
                         }
+                    },
+                )
+
+                // Right: Quick Horizon Lock Toggle
+                FilledTonalButton(
+                    onClick = { viewModel.toggleStabilization() },
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .size(width = 72.dp, height = 52.dp)
+                        .testTag("quick_horizon_lock_toggle"),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = if (settings.stabilizationEnabled) {
+                                Icons.Rounded.Lock
+                            } else {
+                                Icons.Rounded.LockOpen
+                            },
+                            contentDescription = "Toggle Horizon Lock",
+                            tint = if (settings.stabilizationEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = if (settings.stabilizationEnabled) {
+                                settings.stabilizationMode.shortTitle
+                            } else {
+                                "OFF"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            color = if (settings.stabilizationEnabled) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
                     }
                 }
             }
@@ -974,7 +1012,7 @@ fun CameraStudioScreen(
 }
 
 @Composable
-private fun ShutterClayButton(
+private fun ShutterM3Button(
     isVideoMode: Boolean,
     isRecording: Boolean,
     isCapturingPhoto: Boolean,
@@ -987,27 +1025,28 @@ private fun ShutterClayButton(
         label = "shutter_corner",
     )
     val innerSize by animateDpAsState(
-        targetValue = if (isRecording) 26.dp else 50.dp,
+        targetValue = if (isRecording) 26.dp else 52.dp,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "shutter_size",
     )
     val innerColor by animateColorAsState(
         targetValue = when {
-            isRecording -> ZenyuDanger
-            isVideoMode -> ZenyuAmber
-            else -> ZenyuDeepOlive
+            isRecording -> MaterialTheme.colorScheme.error
+            isVideoMode -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.secondary
         },
         label = "shutter_color",
     )
 
-    Box(
+    Surface(
+        onClick = onClick,
+        enabled = enabled && !isCapturingPhoto,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(3.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+        shadowElevation = 4.dp,
         modifier = Modifier
             .size(72.dp)
-            .shadow(10.dp, CircleShape)
-            .clip(CircleShape)
-            .background(ZenyuSurface)
-            .border(2.dp, ZenyuWhite, CircleShape)
-            .clickable(enabled = enabled && !isCapturingPhoto, onClick = onClick)
             .semantics {
                 contentDescription = if (isVideoMode) {
                     if (isRecording) "Stop recording" else "Start recording"
@@ -1016,21 +1055,22 @@ private fun ShutterClayButton(
                 }
             }
             .testTag("shutter_button"),
-        contentAlignment = Alignment.Center,
     ) {
-        if (isCapturingPhoto) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(28.dp),
-                color = ZenyuPrimary,
-                strokeWidth = 3.dp,
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(innerSize)
-                    .clip(RoundedCornerShape(innerCorner))
-                    .background(if (enabled) innerColor else innerColor.copy(alpha = 0.4f))
-            )
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            if (isCapturingPhoto) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    strokeWidth = 3.dp,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(innerSize)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(innerCorner))
+                        .background(if (enabled) innerColor else innerColor.copy(alpha = 0.4f))
+                )
+            }
         }
     }
 }
@@ -1044,8 +1084,7 @@ private fun HorizonLevelOverlay(
     modifier: Modifier = Modifier,
 ) {
     val residualAngle = if (stabilizationEnabled) {
-        // Output image is already horizon-locked; show true residual deviation using unwrapped roll
-        telemetry.unwrappedRollDegrees + telemetry.compensationDegrees
+        telemetry.unwrappedRollDegrees + frameMetrics.appliedRotationDeg
     } else {
         telemetry.unwrappedRollDegrees
     }
@@ -1062,19 +1101,17 @@ private fun HorizonLevelOverlay(
             val span = size.minDimension * 0.28f
             val isLevel = abs(residualAngle % 360f) < 2.5f
 
-            // Fixed center crosshair
             drawCircle(
-                color = ZenyuWhite.copy(alpha = 0.45f),
+                color = Color.White.copy(alpha = 0.50f),
                 radius = 5.dp.toPx(),
                 center = Offset(cx, cy),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()),
+                style = Stroke(width = 1.5.dp.toPx()),
             )
 
-            // Horizon reference line
             val lineColor = when {
-                frameMetrics.marginExceeded && stabilizationEnabled -> ZenyuAmber
-                isLevel && stabilizationEnabled -> ZenyuMint
-                else -> ZenyuWhite.copy(alpha = 0.85f)
+                frameMetrics.marginExceeded && stabilizationEnabled -> ZenyuWarningContainer
+                isLevel && stabilizationEnabled -> ZenyuSuccess
+                else -> Color.White.copy(alpha = 0.88f)
             }
 
             rotate(degrees = -animatedAngle, pivot = Offset(cx, cy)) {
@@ -1095,13 +1132,12 @@ private fun HorizonLevelOverlay(
             }
         }
 
-        // Compact numeric roll badge right under crosshair
         Row(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(top = 56.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(ZenyuText.copy(alpha = 0.48f))
+                .clip(MaterialTheme.shapes.small)
+                .background(ZenyuViewfinderBackdrop.copy(alpha = 0.58f))
                 .padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1112,7 +1148,7 @@ private fun HorizonLevelOverlay(
                     "TILT ${String.format(Locale.US, "%+.1f°", telemetry.rollDegrees)}"
                 },
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = if (stabilizationEnabled) ZenyuMint else ZenyuSurface,
+                color = if (stabilizationEnabled) MaterialTheme.colorScheme.primaryContainer else Color.White,
             )
         }
     }
@@ -1125,12 +1161,12 @@ private fun CameraPermissionCard(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZenyuBackground)
+            .background(MaterialTheme.colorScheme.background)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        ClaySurface(
-            cornerRadius = 28.dp,
+        ZenyuCard(
+            shape = MaterialTheme.shapes.extraLarge,
             contentPadding = PaddingValues(24.dp),
         ) {
             Column(
@@ -1140,30 +1176,29 @@ private fun CameraPermissionCard(
                 Icon(
                     imageVector = Icons.Rounded.CameraAlt,
                     contentDescription = "Camera permission needed",
-                    tint = ZenyuPrimary,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(44.dp),
                 )
                 Text(
                     text = "Camera Access Required",
                     style = MaterialTheme.typography.titleLarge,
-                    color = ZenyuText,
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
                 Text(
                     text = "ZENYU needs camera access for live Horizon Lock stabilization and microphone access to capture audio in recorded video.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ZenyuSecondaryText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                ClayButton(
+                Button(
                     onClick = onRequestPermission,
-                    containerColor = ZenyuPrimary,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.testTag("grant_camera_permission_button"),
                 ) {
                     Text(
                         text = "Grant Camera Permission",
                         style = MaterialTheme.typography.labelLarge,
-                        color = ZenyuWhite,
                     )
                 }
             }
@@ -1179,12 +1214,12 @@ private fun CameraUnavailableCard(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZenyuBackground)
+            .background(MaterialTheme.colorScheme.background)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        ClaySurface(
-            cornerRadius = 28.dp,
+        ZenyuCard(
+            shape = MaterialTheme.shapes.extraLarge,
             contentPadding = PaddingValues(24.dp),
         ) {
             Column(
@@ -1194,39 +1229,35 @@ private fun CameraUnavailableCard(
                 Icon(
                     imageVector = Icons.Rounded.WarningAmber,
                     contentDescription = "Camera unavailable",
-                    tint = ZenyuAmber,
+                    tint = ZenyuTertiary,
                     modifier = Modifier.size(42.dp),
                 )
                 Text(
                     text = "Camera Unavailable",
                     style = MaterialTheme.typography.titleLarge,
-                    color = ZenyuText,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = error,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ZenyuSecondaryText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                ClayButton(
+                Button(
                     onClick = onRetry,
-                    containerColor = ZenyuPrimary,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.testTag("retry_camera_button"),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            tint = ZenyuWhite,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Retry Camera",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = ZenyuWhite,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Retry Camera",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
         }

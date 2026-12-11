@@ -6,10 +6,10 @@ import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -42,9 +41,16 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,21 +83,11 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.MediaType
 import com.example.data.ZenyuMediaItem
-import com.example.ui.components.ClayButton
-import com.example.ui.components.ClayInsetBox
-import com.example.ui.components.ClaySurface
+import com.example.ui.components.ZenyuCard
+import com.example.ui.components.ZenyuClickableCard
 import com.example.ui.components.ZenyuIcon
-import com.example.ui.theme.ZenyuAmber
-import com.example.ui.theme.ZenyuBackground
-import com.example.ui.theme.ZenyuDanger
-import com.example.ui.theme.ZenyuDeepOlive
-import com.example.ui.theme.ZenyuMint
-import com.example.ui.theme.ZenyuPrimary
-import com.example.ui.theme.ZenyuSecondaryText
-import com.example.ui.theme.ZenyuSurface
-import com.example.ui.theme.ZenyuText
+import com.example.ui.components.ZenyuTonalBox
 import com.example.ui.theme.ZenyuViewfinderBackdrop
-import com.example.ui.theme.ZenyuWhite
 import com.example.viewmodel.ZenyuViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -138,7 +134,7 @@ fun GalleryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZenyuBackground)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("gallery_screen"),
@@ -150,40 +146,40 @@ fun GalleryScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ZenyuIcon(size = 38.dp)
+                ZenyuIcon(size = 40.dp)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = "Studio Gallery",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = ZenyuText,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = "${items.size} captured items",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = ZenyuSecondaryText,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            ClayButton(
+            FilledTonalIconButton(
                 onClick = { viewModel.refreshGallery() },
-                cornerRadius = 16.dp,
-                contentPadding = PaddingValues(10.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .testTag("refresh_gallery_button"),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = "Refresh gallery",
-                    tint = ZenyuDeepOlive,
-                    modifier = Modifier.size(20.dp),
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Filter Chips
         Row(
@@ -192,35 +188,37 @@ fun GalleryScreen(
         ) {
             GalleryFilter.entries.forEach { option ->
                 val selected = filter == option
-                ClayButton(
+                FilterChip(
+                    selected = selected,
                     onClick = { filter = option },
-                    cornerRadius = 16.dp,
-                    containerColor = if (selected) ZenyuPrimary else ZenyuSurface,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    label = {
+                        Text(
+                            text = option.label,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                     modifier = Modifier.testTag("gallery_filter_${option.name.lowercase()}"),
-                ) {
-                    Text(
-                        text = option.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) ZenyuWhite else ZenyuText,
-                    )
-                }
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         when {
             isLoading && items.isEmpty() -> {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ZenyuPrimary)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             }
 
             filteredItems.isEmpty() -> {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    ClaySurface(
-                        cornerRadius = 28.dp,
+                    ZenyuCard(
+                        shape = MaterialTheme.shapes.extraLarge,
                         contentPadding = PaddingValues(24.dp),
                     ) {
                         Column(
@@ -231,34 +229,30 @@ fun GalleryScreen(
                             Text(
                                 text = "No Media Captured Yet",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = ZenyuText,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                             )
                             Text(
                                 text = "Photos and Horizon-Locked videos you record with ZENYU appear here with full metadata and playback.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = ZenyuSecondaryText,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                             )
-                            ClayButton(
+                            Button(
                                 onClick = onOpenCamera,
-                                containerColor = ZenyuPrimary,
+                                shape = MaterialTheme.shapes.medium,
                                 modifier = Modifier.testTag("empty_gallery_open_camera"),
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CameraAlt,
-                                        contentDescription = null,
-                                        tint = ZenyuWhite,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Open Camera Studio",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = ZenyuWhite,
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.CameraAlt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Open Camera Studio",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
                             }
                         }
                     }
@@ -283,7 +277,7 @@ fun GalleryScreen(
                         Text(
                             text = stringResource(R.string.author_credit_footer),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = ZenyuSecondaryText,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -308,103 +302,105 @@ private fun MediaGridCard(
         }
     }
 
-    ClaySurface(
-        cornerRadius = 22.dp,
-        contentPadding = PaddingValues(6.dp),
+    ZenyuClickableCard(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        contentPadding = PaddingValues(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
             .testTag("gallery_item_${item.id}"),
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(ZenyuViewfinderBackdrop),
-            ) {
-                if (item.mediaType == MediaType.PHOTO) {
-                    AsyncImage(
-                        model = item.uri,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(MaterialTheme.shapes.medium)
+                .background(ZenyuViewfinderBackdrop),
+        ) {
+            if (item.mediaType == MediaType.PHOTO) {
+                AsyncImage(
+                    model = item.uri,
+                    contentDescription = item.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                if (videoThumb != null) {
+                    Image(
+                        bitmap = videoThumb!!.asImageBitmap(),
                         contentDescription = item.displayName,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    if (videoThumb != null) {
-                        Image(
-                            bitmap = videoThumb!!.asImageBitmap(),
-                            contentDescription = item.displayName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Videocam,
-                            contentDescription = "Video",
-                            tint = ZenyuMint,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .align(Alignment.Center),
-                        )
-                    }
-
-                    // Play badge
-                    Box(
+                    Icon(
+                        imageVector = Icons.Rounded.Videocam,
+                        contentDescription = "Video",
+                        tint = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(ZenyuText.copy(alpha = 0.65f))
-                            .border(1.dp, ZenyuWhite.copy(alpha = 0.8f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = "Play video",
-                            tint = ZenyuWhite,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                            .size(36.dp)
+                            .align(Alignment.Center),
+                    )
+                }
 
-                    // Duration tag
-                    if (item.durationMs > 0) {
-                        Text(
-                            text = formatGalleryDuration(item.durationMs),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ZenyuWhite,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(6.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(ZenyuText.copy(alpha = 0.75f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
+                // Play badge
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(ZenyuViewfinderBackdrop.copy(alpha = 0.72f))
+                        .border(1.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Play video",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+
+                // Duration tag
+                if (item.durationMs > 0) {
+                    Text(
+                        text = formatGalleryDuration(item.durationMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(6.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(ZenyuViewfinderBackdrop.copy(alpha = 0.78f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (item.mediaType == MediaType.VIDEO) "VIDEO" else "PHOTO",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (item.mediaType == MediaType.VIDEO) ZenyuAmber else ZenyuPrimary,
-                )
-                Text(
-                    text = formatDateShort(item.dateAddedSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ZenyuSecondaryText,
-                )
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (item.mediaType == MediaType.VIDEO) "VIDEO" else "PHOTO",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (item.mediaType == MediaType.VIDEO) {
+                    MaterialTheme.colorScheme.secondary
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+            )
+            Text(
+                text = formatDateShort(item.dateAddedSec),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -433,7 +429,7 @@ private fun MediaDetailView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZenyuBackground)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -446,25 +442,26 @@ private fun MediaDetailView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ClayButton(
+            FilledTonalIconButton(
                 onClick = onBack,
-                cornerRadius = 16.dp,
-                contentPadding = PaddingValues(10.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .testTag("detail_back_button"),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back to gallery",
-                    tint = ZenyuDeepOlive,
                 )
             }
 
             Text(
                 text = item.displayName,
                 style = MaterialTheme.typography.titleMedium,
-                color = ZenyuText,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -478,7 +475,7 @@ private fun MediaDetailView(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(9f / 12f)
-                .clip(RoundedCornerShape(26.dp))
+                .clip(MaterialTheme.shapes.large)
                 .background(ZenyuViewfinderBackdrop),
             contentAlignment = Alignment.Center,
         ) {
@@ -518,27 +515,25 @@ private fun MediaDetailView(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            ClayButton(
+            Button(
                 onClick = { exportLauncher.launch(item.displayName) },
-                containerColor = ZenyuPrimary,
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("export_media_button"),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = null,
-                        tint = ZenyuWhite,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Save Copy", style = MaterialTheme.typography.labelLarge, color = ZenyuWhite)
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Save Copy", style = MaterialTheme.typography.labelLarge)
             }
 
-            ClayButton(
+            FilledTonalButton(
                 onClick = {
                     val mime = if (item.mediaType == MediaType.VIDEO) "video/mp4" else "image/jpeg"
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -548,26 +543,27 @@ private fun MediaDetailView(
                     }
                     context.startActivity(Intent.createChooser(shareIntent, "Share via ZENYU"))
                 },
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("share_media_button"),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
-                        tint = ZenyuDeepOlive,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share", style = MaterialTheme.typography.labelLarge, color = ZenyuDeepOlive)
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Share", style = MaterialTheme.typography.labelLarge)
             }
 
-            ClayButton(
+            OutlinedIconButton(
                 onClick = { showDeleteConfirm = true },
-                containerColor = ZenyuDanger.copy(alpha = 0.16f),
-                contentPadding = PaddingValues(12.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                colors = IconButtonDefaults.outlinedIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
                 modifier = Modifier
                     .size(48.dp)
                     .testTag("delete_media_button"),
@@ -575,21 +571,17 @@ private fun MediaDetailView(
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
                     contentDescription = "Delete media",
-                    tint = ZenyuDanger,
                 )
             }
         }
 
         // File Details Card
-        ClaySurface(
-            cornerRadius = 24.dp,
-            contentPadding = PaddingValues(18.dp),
-        ) {
+        ZenyuCard(contentPadding = PaddingValues(18.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "File Details",
                     style = MaterialTheme.typography.titleMedium,
-                    color = ZenyuText,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 DetailRow("Filename", item.displayName)
                 DetailRow("Captured", formatDateFull(item.dateAddedSec))
@@ -608,7 +600,7 @@ private fun MediaDetailView(
         Text(
             text = stringResource(R.string.author_credit_footer),
             style = MaterialTheme.typography.bodyMedium,
-            color = ZenyuSecondaryText,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(vertical = 8.dp),
@@ -618,12 +610,12 @@ private fun MediaDetailView(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            containerColor = ZenyuSurface,
-            title = { Text("Delete Capture?", color = ZenyuText) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Delete Capture?", color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Text(
                     "Permanently remove ${item.displayName} from device storage?",
-                    color = ZenyuSecondaryText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
             confirmButton = {
@@ -633,12 +625,16 @@ private fun MediaDetailView(
                         viewModel.deleteMedia(item)
                     }
                 ) {
-                    Text("Delete", color = ZenyuDanger, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Delete",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancel", color = ZenyuDeepOlive)
+                    Text("Cancel", color = MaterialTheme.colorScheme.primary)
                 }
             },
         )
@@ -647,20 +643,24 @@ private fun MediaDetailView(
 
 @Composable
 private fun DetailRow(label: String, value: String) {
-    ClayInsetBox(
-        cornerRadius = 12.dp,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ZenyuTonalBox(
+        shape = MaterialTheme.shapes.small,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = ZenyuSecondaryText)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge,
-                color = ZenyuText,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

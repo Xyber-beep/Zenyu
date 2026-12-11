@@ -1,50 +1,69 @@
 package com.example.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 private val ZenyuLightColorScheme = lightColorScheme(
     primary = ZenyuPrimary,
-    onPrimary = ZenyuWhite,
-    primaryContainer = ZenyuMint,
-    onPrimaryContainer = ZenyuDeepOlive,
-    secondary = ZenyuDeepOlive,
-    onSecondary = ZenyuWhite,
-    secondaryContainer = ZenyuSurfaceInset,
-    onSecondaryContainer = ZenyuText,
-    tertiary = ZenyuAmber,
-    onTertiary = ZenyuText,
-    tertiaryContainer = ZenyuAmber.copy(alpha = 0.22f),
-    onTertiaryContainer = ZenyuText,
+    onPrimary = ZenyuOnPrimary,
+    primaryContainer = ZenyuPrimaryContainer,
+    onPrimaryContainer = ZenyuOnPrimaryContainer,
+    secondary = ZenyuSecondary,
+    onSecondary = ZenyuOnSecondary,
+    secondaryContainer = ZenyuSecondaryContainer,
+    onSecondaryContainer = ZenyuOnSecondaryContainer,
+    tertiary = ZenyuTertiary,
+    onTertiary = ZenyuOnTertiary,
+    tertiaryContainer = ZenyuWarningContainer,
+    onTertiaryContainer = ZenyuOnWarningContainer,
     background = ZenyuBackground,
-    onBackground = ZenyuText,
+    onBackground = ZenyuOnSurface,
     surface = ZenyuSurface,
-    onSurface = ZenyuText,
-    surfaceVariant = ZenyuSurfaceInset,
-    onSurfaceVariant = ZenyuSecondaryText,
-    outline = ZenyuSecondaryText.copy(alpha = 0.35f),
-    outlineVariant = ZenyuWhite.copy(alpha = 0.8f),
-    error = ZenyuDanger,
-    onError = ZenyuWhite,
+    onSurface = ZenyuOnSurface,
+    surfaceVariant = ZenyuSurfaceVariant,
+    onSurfaceVariant = ZenyuOnSurfaceVariant,
+    surfaceContainerLowest = ZenyuSurface,
+    surfaceContainerLow = ZenyuSurfaceContainerLow,
+    surfaceContainer = ZenyuSurfaceContainer,
+    surfaceContainerHigh = ZenyuSurfaceContainerHigh,
+    surfaceContainerHighest = ZenyuSurfaceVariant,
+    outline = ZenyuOutline,
+    outlineVariant = ZenyuOutlineVariant,
+    error = ZenyuError,
+    onError = Color.White,
+    errorContainer = ZenyuErrorContainer,
+    onErrorContainer = ZenyuOnErrorContainer,
 )
 
 val ZenyuShapes = Shapes(
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(22.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
 fun ZenyuTheme(
+    useDynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val colorScheme = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        dynamicLightColorScheme(LocalContext.current)
+    } else {
+        ZenyuLightColorScheme
+    }
+
     MaterialTheme(
-        colorScheme = ZenyuLightColorScheme,
+        colorScheme = colorScheme,
         typography = ZenyuTypography,
         shapes = ZenyuShapes,
         content = content,

@@ -2,22 +2,40 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ZENYU Warm Sage Claymorphism Color Palette
-val ZenyuBackground = Color(0xFFE9E5DD)
-val ZenyuSurface = Color(0xFFF2EEE6)
-val ZenyuSurfaceElevated = Color(0xFFF7F4EE)
-val ZenyuSurfaceInset = Color(0xFFDFDBD2)
-val ZenyuPrimary = Color(0xFF78866A)
-val ZenyuDeepOlive = Color(0xFF454E3D)
-val ZenyuText = Color(0xFF292821)
-val ZenyuSecondaryText = Color(0xFF77736B)
-val ZenyuMint = Color(0xFFB7C9A8)
-val ZenyuAmber = Color(0xFFD6A35D)
-val ZenyuWhite = Color(0xFFFFFFFF)
+// ZENYU Material Design 3 White & Purple Color Palette
+val ZenyuPrimary = Color(0xFF6750A4)
+val ZenyuOnPrimary = Color(0xFFFFFFFF)
+val ZenyuPrimaryContainer = Color(0xFFEADDFF)
+val ZenyuOnPrimaryContainer = Color(0xFF21005D)
 
-// Clay shadow and highlight tokens
-val ZenyuHighlightLight = Color(0xCCFFFFFF)
-val ZenyuShadowDark = Color(0x38292821)
-val ZenyuShadowSoft = Color(0x45B7B0A1)
-val ZenyuDanger = Color(0xFFC45C4B)
-val ZenyuViewfinderBackdrop = Color(0xFF1A1C17)
+val ZenyuSecondary = Color(0xFF7D68B1)
+val ZenyuOnSecondary = Color(0xFFFFFFFF)
+val ZenyuSecondaryContainer = Color(0xFFE8DEF8)
+val ZenyuOnSecondaryContainer = Color(0xFF1D192B)
+
+val ZenyuTertiary = Color(0xFF9A5B13)
+val ZenyuOnTertiary = Color(0xFFFFFFFF)
+val ZenyuWarningContainer = Color(0xFFFFE8C4)
+val ZenyuOnWarningContainer = Color(0xFF3E2200)
+
+val ZenyuBackground = Color(0xFFF7F5FC)
+val ZenyuSurface = Color(0xFFFFFFFF)
+val ZenyuSurfaceVariant = Color(0xFFEAE4F2)
+val ZenyuSurfaceContainerLow = Color(0xFFFBF9FE)
+val ZenyuSurfaceContainer = Color(0xFFF2EDF9)
+val ZenyuSurfaceContainerHigh = Color(0xFFECE6F4)
+
+val ZenyuOnSurface = Color(0xFF292536)
+val ZenyuOnSurfaceVariant = Color(0xFF5D5670)
+val ZenyuOutline = Color(0xFFCAC4D4)
+val ZenyuOutlineVariant = Color(0xFFE2DCEB)
+
+val ZenyuSuccess = Color(0xFF386A48)
+val ZenyuSuccessContainer = Color(0xFFD8EFE0)
+val ZenyuOnSuccessContainer = Color(0xFF133820)
+
+val ZenyuError = Color(0xFFB3261E)
+val ZenyuErrorContainer = Color(0xFFF9DEDC)
+val ZenyuOnErrorContainer = Color(0xFF410E0B)
+
+val ZenyuViewfinderBackdrop = Color(0xFF16131E)

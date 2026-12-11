@@ -6,22 +6,10 @@ import android.opengl.Matrix
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
-
-data class StabilizationFrameMetrics(
-    val appliedRotationDeg: Float = 0f,
-    val appliedCropScale: Float = 1f,
-    val requiredCropScale: Float = 1f,
-    val marginExceeded: Boolean = false,
-)
 
 /**
  * OpenGL ES 2.0 GPU shader renderer for real-time Horizon Lock 360-degree frame transformation,
- * aspect-ratio-safe rotation, crop management, and clean frame boundary masking.
+ * aspect-ratio-safe rotation, dynamic crop zoom, and clean frame boundary masking.
  */
 class HorizonLockGlRenderer {
 
@@ -51,8 +39,6 @@ class HorizonLockGlRenderer {
         }
 
     private val stabilizeMatrix = FloatArray(16)
-    private val tempMatrixA = FloatArray(16)
-    private val tempMatrixB = FloatArray(16)
 
     fun createOesTexture(): Int {
         val textures = IntArray(1)
@@ -104,48 +90,33 @@ class HorizonLockGlRenderer {
         cameraTransformMatrix: FloatArray,
         viewportWidth: Int,
         viewportHeight: Int,
-        compensationRad: Float,
-        maxCropScale: Float,
-        cropGuardEnabled: Boolean,
-    ): StabilizationFrameMetrics {
+        appliedCompensationRad: Float,
+        appliedCropScale: Float,
+    ) {
         if (programId == 0) initProgram()
 
         GLES20.glViewport(0, 0, viewportWidth, viewportHeight)
-        GLES20.glClearColor(0.102f, 0.110f, 0.090f, 1.0f) // #1A1C17
+        GLES20.glClearColor(0.086f, 0.075f, 0.118f, 1.0f) // #16131E
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
         val aspect = (viewportWidth.toFloat() / viewportHeight.coerceAtLeast(1).toFloat())
             .coerceIn(0.25f, 4.0f)
 
-        val absCos = abs(cos(compensationRad))
-        val absSin = abs(sin(compensationRad))
-        val requiredScale = max(absCos + aspect * absSin, absCos + (1f / aspect) * absSin)
-        val appliedScale = if (cropGuardEnabled) {
-            min(requiredScale, maxCropScale)
-        } else {
-            1.0f
-        }
-        val marginExceeded = requiredScale > maxCropScale && abs(compensationRad) > 0.02f
-
         // Build UV-space stabilization matrix:
         // 1. Center UV around (0, 0)
         // 2. Scale by (aspect, 1) so rotation is geometrically circular
-        // 3. Inverse scale by 1 / appliedScale (zoom in to hide rotated corners)
-        // 4. Rotate by -compensationRad
+        // 3. Inverse scale by 1 / appliedCropScale (zoom in smoothly to hide rotated corners)
+        // 4. Rotate by -appliedCompensationRad
         // 5. Undo aspect scaling (1/aspect, 1) and shift back to (0.5, 0.5)
         Matrix.setIdentityM(stabilizeMatrix, 0)
         Matrix.translateM(stabilizeMatrix, 0, 0.5f, 0.5f, 0f)
         Matrix.scaleM(stabilizeMatrix, 0, 1f / aspect, 1f, 1f)
-        val invScale = 1f / appliedScale.coerceAtLeast(1f)
+        val invScale = 1f / appliedCropScale.coerceAtLeast(1f)
         Matrix.scaleM(stabilizeMatrix, 0, invScale, invScale, 1f)
-        val deg = Math.toDegrees(-compensationRad.toDouble()).toFloat()
+        val deg = Math.toDegrees(-appliedCompensationRad.toDouble()).toFloat()
         Matrix.rotateM(stabilizeMatrix, 0, deg, 0f, 0f, 1f)
         Matrix.scaleM(stabilizeMatrix, 0, aspect, 1f, 1f)
         Matrix.translateM(stabilizeMatrix, 0, -0.5f, -0.5f, 0f)
-
-        // Avoid unused warnings on temp buffers if needed
-        System.arraycopy(stabilizeMatrix, 0, tempMatrixA, 0, 16)
-        Matrix.setIdentityM(tempMatrixB, 0)
 
         GLES20.glUseProgram(programId)
 
@@ -170,13 +141,6 @@ class HorizonLockGlRenderer {
         GLES20.glDisableVertexAttribArray(aTexCoordLoc)
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0)
         GLES20.glUseProgram(0)
-
-        return StabilizationFrameMetrics(
-            appliedRotationDeg = Math.toDegrees(compensationRad.toDouble()).toFloat(),
-            appliedCropScale = appliedScale,
-            requiredCropScale = requiredScale,
-            marginExceeded = marginExceeded,
-        )
     }
 
     fun release() {
@@ -231,7 +195,7 @@ class HorizonLockGlRenderer {
             varying vec2 vTexCoord;
             void main() {
                 if (vStabCoord.x < 0.0 || vStabCoord.x > 1.0 || vStabCoord.y < 0.0 || vStabCoord.y > 1.0) {
-                    gl_FragColor = vec4(0.102, 0.110, 0.090, 1.0);
+                    gl_FragColor = vec4(0.086, 0.075, 0.118, 1.0);
                 } else {
                     gl_FragColor = texture2D(sTexture, vTexCoord);
                 }

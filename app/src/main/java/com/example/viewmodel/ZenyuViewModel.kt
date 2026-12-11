@@ -4,20 +4,20 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
-import android.view.Surface
 import androidx.camera.core.ImageCapture
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.MediaGalleryRepository
+import com.example.data.SettingsRepository
 import com.example.data.StorageSummary
 import com.example.data.VideoFpsOption
 import com.example.data.VideoResolutionOption
 import com.example.data.ZenyuMediaItem
 import com.example.data.ZenyuSettings
-import com.example.data.SettingsRepository
 import com.example.sensor.SensorFusionEngine
 import com.example.sensor.SensorTelemetryState
 import com.example.sensor.StabilizationMode
+import com.example.stabilization.DynamicCropEngine
 import com.example.stabilization.HorizonSurfaceProcessor
 import com.example.stabilization.PhotoStabilizer
 import com.example.stabilization.StabilizationFrameMetrics
@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,6 +72,9 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
     val sensorFusionEngine = SensorFusionEngine(application)
     val surfaceProcessor = HorizonSurfaceProcessor(sensorFusionEngine)
 
+    private val studioPreviewCropEngine = DynamicCropEngine()
+    private var lastStudioEvalMs: Long = 0L
+
     val settings: StateFlow<ZenyuSettings> = settingsRepository.settingsFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -82,6 +86,42 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _cameraState = MutableStateFlow(CameraRuntimeState())
     val cameraState: StateFlow<CameraRuntimeState> = _cameraState.asStateFlow()
+
+    /**
+     * Live crop & margin telemetry driven by actual camera frame dimensions (from the active
+     * CameraX surface or configured resolution fallback) and live Mahony AHRS compensation.
+     */
+    val liveCropMetrics: StateFlow<StabilizationFrameMetrics> = combine(
+        telemetry,
+        settings,
+        surfaceProcessor.activeFrameDimensions,
+        _cameraState,
+    ) { tel, cfg, activeDims, cam ->
+        val frameW = if (cam.cameraBound && activeDims.first > 0) activeDims.first else cam.selectedResolution.height
+        val frameH = if (cam.cameraBound && activeDims.second > 0) activeDims.second else cam.selectedResolution.width
+        val nowMs = SystemClock.elapsedRealtime()
+        val dtSec = if (lastStudioEvalMs > 0L) {
+            ((nowMs - lastStudioEvalMs) * 0.001f).coerceIn(0.004f, 0.25f)
+        } else {
+            0.016f
+        }
+        lastStudioEvalMs = nowMs
+
+        val requestedRad = Math.toRadians(tel.compensationDegrees.toDouble()).toFloat()
+        studioPreviewCropEngine.evaluate(
+            requestedCompensationRad = requestedRad,
+            frameWidth = frameW,
+            frameHeight = frameH,
+            userMaxCropScale = cfg.maxCropScale,
+            cropGuardEnabled = cfg.cropGuardEnabled,
+            stabilizationEnabled = cfg.stabilizationEnabled,
+            dtSec = dtSec,
+        ).metrics
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = StabilizationFrameMetrics(),
+    )
 
     private val _galleryItems = MutableStateFlow<List<ZenyuMediaItem>>(emptyList())
     val galleryItems: StateFlow<List<ZenyuMediaItem>> = _galleryItems.asStateFlow()
@@ -365,6 +405,11 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setMaxCropScale(scale) }
     }
 
+    fun setMaxCropMarginPercent(marginPercent: Float) {
+        val scale = DynamicCropEngine.marginPercentToCropScale(marginPercent)
+        setMaxCropScale(scale)
+    }
+
     fun setCropGuardEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setCropGuardEnabled(enabled) }
     }
@@ -397,6 +442,10 @@ class ZenyuViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setHighSensitivitySensorRate(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setHighSensitivitySensorRate(enabled) }
+    }
+
+    fun setUseDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setUseDynamicColor(enabled) }
     }
 
     fun calibrateSensors() {

@@ -8,22 +8,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -35,6 +25,9 @@ import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,18 +36,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -68,13 +58,7 @@ import com.example.ui.screens.GalleryScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.StabilizationScreen
-import com.example.ui.theme.ZenyuBackground
-import com.example.ui.theme.ZenyuDeepOlive
-import com.example.ui.theme.ZenyuMint
-import com.example.ui.theme.ZenyuSecondaryText
-import com.example.ui.theme.ZenyuSurface
 import com.example.ui.theme.ZenyuTheme
-import com.example.ui.theme.ZenyuWhite
 import com.example.viewmodel.ZenyuViewModel
 import kotlinx.serialization.Serializable
 
@@ -114,7 +98,7 @@ private val PrimaryNavItems = listOf(
     ),
     ZenyuNavItem(
         route = ZenyuRoute.Stabilization,
-        label = "Stabilize",
+        label = "Stabilization",
         selectedIcon = Icons.Rounded.ScreenRotation,
         unselectedIcon = Icons.Outlined.ScreenRotation,
         testTag = "nav_stabilization",
@@ -140,8 +124,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            ZenyuTheme {
-                ZenyuRootApp()
+            val zenyuViewModel: ZenyuViewModel = viewModel()
+            val settings by zenyuViewModel.settings.collectAsStateWithLifecycle()
+
+            ZenyuTheme(useDynamicColor = settings.useDynamicColor) {
+                ZenyuRootApp(viewModel = zenyuViewModel)
             }
         }
     }
@@ -149,7 +136,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ZenyuRootApp(
-    viewModel: ZenyuViewModel = viewModel(),
+    viewModel: ZenyuViewModel,
 ) {
     var showSplash by rememberSaveable { mutableStateOf(true) }
 
@@ -201,23 +188,53 @@ private fun ZenyuMainScaffold(
     }
 
     Scaffold(
-        containerColor = ZenyuBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (!isAboutScreen) {
-                ZenyuClayBottomBar(
-                    items = PrimaryNavItems,
-                    isSelected = { item ->
-                        when (item.route) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp,
+                    windowInsets = WindowInsets.navigationBars,
+                ) {
+                    PrimaryNavItems.forEach { item ->
+                        val selected = when (item.route) {
                             ZenyuRoute.Camera -> currentDestination?.hasRoute<ZenyuRoute.Camera>() == true
                             ZenyuRoute.Stabilization -> currentDestination?.hasRoute<ZenyuRoute.Stabilization>() == true
                             ZenyuRoute.Gallery -> currentDestination?.hasRoute<ZenyuRoute.Gallery>() == true
                             ZenyuRoute.Settings -> currentDestination?.hasRoute<ZenyuRoute.Settings>() == true
                             ZenyuRoute.About -> false
                         }
-                    },
-                    onSelect = { item -> navigateToPrimary(item.route) },
-                )
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { navigateToPrimary(item.route) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = item.label,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = item.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                            modifier = Modifier.testTag(item.testTag),
+                        )
+                    }
+                }
             }
         },
     ) { innerPadding ->
@@ -258,61 +275,6 @@ private fun ZenyuMainScaffold(
                     AboutScreen(
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ZenyuClayBottomBar(
-    items: List<ZenyuNavItem>,
-    isSelected: (ZenyuNavItem) -> Boolean,
-    onSelect: (ZenyuNavItem) -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(ZenyuBackground)
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(10.dp, RoundedCornerShape(26.dp))
-                .clip(RoundedCornerShape(26.dp))
-                .background(ZenyuSurface)
-                .border(1.2.dp, ZenyuWhite.copy(alpha = 0.85f), RoundedCornerShape(26.dp))
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEach { item ->
-                val selected = isSelected(item)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (selected) ZenyuMint.copy(alpha = 0.55f) else Color.Transparent)
-                        .clickable { onSelect(item) }
-                        .padding(vertical = 8.dp)
-                        .testTag(item.testTag),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                        contentDescription = item.label,
-                        tint = if (selected) ZenyuDeepOlive else ZenyuSecondaryText,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = if (selected) ZenyuDeepOlive else ZenyuSecondaryText,
                     )
                 }
             }

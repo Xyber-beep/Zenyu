@@ -5,14 +5,10 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
 
 /**
- * Applies Horizon Lock rotation & aspect-aware crop to still captured Bitmaps
- * so Photos match the stabilized Preview and Video output.
+ * Applies Horizon Lock rotation & Dynamic Crop Engine safe bounds to still captured Bitmaps
+ * so Photos match the stabilized Preview and Video output without exposed edges.
  */
 object PhotoStabilizer {
 
@@ -22,7 +18,7 @@ object PhotoStabilizer {
         compensationRad: Float,
         stabilizationEnabled: Boolean,
         cropGuardEnabled: Boolean,
-        maxCropScale: Float = 1.80f,
+        maxCropScale: Float = DynamicCropEngine.DEFAULT_MAX_CROP_SCALE,
         isFrontCamera: Boolean = false,
     ): Bitmap {
         // First orient bitmap upright according to EXIF/CameraX ImageInfo rotation
@@ -39,29 +35,33 @@ object PhotoStabilizer {
 
         val w = upright.width
         val h = upright.height
-        val aspect = (w.toFloat() / h.coerceAtLeast(1).toFloat()).coerceIn(0.25f, 4f)
-        val absCos = abs(cos(compensationRad))
-        val absSin = abs(sin(compensationRad))
-        val requiredScale = max(absCos + aspect * absSin, absCos + (1f / aspect) * absSin)
-        val appliedScale = if (cropGuardEnabled) min(requiredScale, maxCropScale) else 1.0f
+        val eval = DynamicCropEngine.computeStaticEvaluation(
+            requestedCompensationRad = compensationRad,
+            frameWidth = w,
+            frameHeight = h,
+            userMaxCropScale = maxCropScale,
+            cropGuardEnabled = cropGuardEnabled,
+            stabilizationEnabled = true,
+        )
 
         val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
-        canvas.drawRGB(26, 28, 23) // #1A1C17 boundary matte
+        canvas.drawRGB(22, 19, 30) // #16131E boundary matte (never shown when cropGuardEnabled = true)
 
         // In Canvas (+Y down), positive rotation is clockwise.
         // For rear upright photo: tilt CW (+roll, -compensation) requires +roll CW rotation (-compensationDeg).
         // For unmirrored front photo: opposite rotation (+compensationDeg).
+        val appliedCompRad = eval.appliedCompensationRad
         val canvasRotateDeg = if (isFrontCamera) {
-            Math.toDegrees(compensationRad.toDouble()).toFloat()
+            Math.toDegrees(appliedCompRad.toDouble()).toFloat()
         } else {
-            Math.toDegrees(-compensationRad.toDouble()).toFloat()
+            Math.toDegrees(-appliedCompRad.toDouble()).toFloat()
         }
 
         val matrix = Matrix()
         matrix.postTranslate(-w / 2f, -h / 2f)
         matrix.postRotate(canvasRotateDeg)
-        matrix.postScale(appliedScale, appliedScale)
+        matrix.postScale(eval.appliedCropScale, eval.appliedCropScale)
         matrix.postTranslate(w / 2f, h / 2f)
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)

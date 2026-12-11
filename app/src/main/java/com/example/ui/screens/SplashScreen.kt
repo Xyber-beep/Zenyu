@@ -34,13 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ui.components.ClaySurface
+import com.example.ui.components.ZenyuCard
 import com.example.ui.components.ZenyuIcon
-import com.example.ui.theme.ZenyuBackground
-import com.example.ui.theme.ZenyuDeepOlive
-import com.example.ui.theme.ZenyuPrimary
-import com.example.ui.theme.ZenyuSecondaryText
-import com.example.ui.theme.ZenyuText
 import kotlinx.coroutines.delay
 
 @Composable
@@ -56,7 +51,7 @@ fun SplashScreen(
     }
 
     val scale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.86f,
+        targetValue = if (visible) 1f else 0.88f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow,
@@ -72,7 +67,7 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZenyuBackground)
+            .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -90,10 +85,10 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            ClaySurface(
-                cornerRadius = 36.dp,
-                elevation = 12.dp,
-                contentPadding = PaddingValues(18.dp),
+            ZenyuCard(
+                shape = MaterialTheme.shapes.extraLarge,
+                elevation = 4.dp,
+                contentPadding = PaddingValues(20.dp),
             ) {
                 ZenyuIcon(size = 96.dp)
             }
@@ -106,7 +101,7 @@ fun SplashScreen(
                     letterSpacing = 6.sp,
                     fontWeight = FontWeight.Bold,
                 ),
-                color = ZenyuText,
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -117,7 +112,7 @@ fun SplashScreen(
                     letterSpacing = 8.sp,
                     fontWeight = FontWeight.Medium,
                 ),
-                color = ZenyuPrimary,
+                color = MaterialTheme.colorScheme.primary,
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -128,7 +123,7 @@ fun SplashScreen(
                     letterSpacing = 2.2.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
-                color = ZenyuDeepOlive,
+                color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.Center,
             )
         }
@@ -145,7 +140,7 @@ fun SplashScreen(
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.Medium,
                 ),
-                color = ZenyuSecondaryText,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

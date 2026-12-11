@@ -13,12 +13,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.ZenyuAmber
-import com.example.ui.theme.ZenyuDeepOlive
-import com.example.ui.theme.ZenyuMint
-import com.example.ui.theme.ZenyuPrimary
-import com.example.ui.theme.ZenyuSurface
-import com.example.ui.theme.ZenyuText
+
+private val IconBgSage = Color(0xFF78866A)
+private val IconCameraBody = Color(0xFFF2EEE6)
+private val IconLensDeep = Color(0xFF454E3D)
+private val IconLensMint = Color(0xFFB7C9A8)
+private val IconApertureDark = Color(0xFF292821)
+private val IconIndicatorAmber = Color(0xFFD6A35D)
 
 /**
  * Pure vector implementation of the ZENYU 100x100 SVG Camera Icon.
@@ -36,7 +37,7 @@ fun ZenyuIcon(
 
         if (showBackground) {
             drawRoundRect(
-                color = ZenyuPrimary,
+                color = IconBgSage,
                 topLeft = Offset.Zero,
                 size = Size(s(100f), s(100f)),
                 cornerRadius = CornerRadius(s(22f), s(22f)),
@@ -53,11 +54,11 @@ fun ZenyuIcon(
             lineTo(s(65f), s(29f))
             close()
         }
-        drawPath(path = prismPath, color = ZenyuSurface)
+        drawPath(path = prismPath, color = IconCameraBody)
 
         // Minimalist rounded camera body
         drawRoundRect(
-            color = ZenyuSurface,
+            color = IconCameraBody,
             topLeft = Offset(s(16f), s(29f)),
             size = Size(s(68f), s(46f)),
             cornerRadius = CornerRadius(s(13f), s(13f)),
@@ -65,21 +66,21 @@ fun ZenyuIcon(
 
         // Small warm amber indicator
         drawCircle(
-            color = ZenyuAmber,
+            color = IconIndicatorAmber,
             radius = s(3.2f),
             center = Offset(s(72f), s(39f)),
         )
 
         // Large circular camera lens
         drawCircle(
-            color = ZenyuDeepOlive,
+            color = IconLensDeep,
             radius = s(17.5f),
             center = Offset(s(50f), s(52f)),
         )
 
         // Concentric lens ring
         drawCircle(
-            color = ZenyuMint,
+            color = IconLensMint,
             radius = s(13f),
             center = Offset(s(50f), s(52f)),
             style = Stroke(width = s(1.8f)),
@@ -87,19 +88,19 @@ fun ZenyuIcon(
 
         // Inner aperture circles
         drawCircle(
-            color = ZenyuText,
+            color = IconApertureDark,
             radius = s(7.5f),
             center = Offset(s(50f), s(52f)),
         )
         drawCircle(
-            color = ZenyuDeepOlive,
+            color = IconLensDeep,
             radius = s(3.5f),
             center = Offset(s(50f), s(52f)),
         )
 
         // Horizontal line passing through the lens (Horizon Lock symbol)
         drawLine(
-            color = ZenyuMint,
+            color = IconLensMint,
             start = Offset(s(25f), s(52f)),
             end = Offset(s(75f), s(52f)),
             strokeWidth = s(2.2f),

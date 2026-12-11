@@ -1,9 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,30 +20,33 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -52,21 +57,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.sensor.StabilizationMode
-import com.example.ui.components.ClayButton
-import com.example.ui.components.ClayInsetBox
-import com.example.ui.components.ClaySurface
+import com.example.stabilization.DynamicCropEngine
+import com.example.stabilization.StabilizationFrameMetrics
+import com.example.ui.components.ZenyuCard
+import com.example.ui.components.ZenyuClickableCard
 import com.example.ui.components.ZenyuIcon
-import com.example.ui.theme.ZenyuAmber
-import com.example.ui.theme.ZenyuBackground
-import com.example.ui.theme.ZenyuDanger
-import com.example.ui.theme.ZenyuDeepOlive
-import com.example.ui.theme.ZenyuMint
-import com.example.ui.theme.ZenyuPrimary
-import com.example.ui.theme.ZenyuSecondaryText
-import com.example.ui.theme.ZenyuSurface
-import com.example.ui.theme.ZenyuSurfaceInset
-import com.example.ui.theme.ZenyuText
-import com.example.ui.theme.ZenyuWhite
+import com.example.ui.components.ZenyuTonalBox
+import com.example.ui.theme.ZenyuOnWarningContainer
+import com.example.ui.theme.ZenyuSuccess
+import com.example.ui.theme.ZenyuSuccessContainer
+import com.example.ui.theme.ZenyuTertiary
+import com.example.ui.theme.ZenyuWarningContainer
 import com.example.viewmodel.ZenyuViewModel
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -77,12 +78,12 @@ fun StabilizationScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
-    val frameMetrics by viewModel.frameMetrics.collectAsStateWithLifecycle()
+    val cropMetrics by viewModel.liveCropMetrics.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ZenyuBackground)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -96,18 +97,22 @@ fun StabilizationScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ZenyuIcon(size = 38.dp)
+                ZenyuIcon(size = 40.dp)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = "Horizon Lock 360°",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = ZenyuText,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = telemetry.statusLabel,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = ZenyuSecondaryText,
+                        color = if (telemetry.capabilities.full360Accurate && settings.stabilizationEnabled) {
+                            ZenyuSuccess
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
             }
@@ -115,27 +120,22 @@ fun StabilizationScreen(
             Switch(
                 checked = settings.stabilizationEnabled,
                 onCheckedChange = { viewModel.setStabilizationEnabled(it) },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = ZenyuWhite,
-                    checkedTrackColor = ZenyuPrimary,
-                    uncheckedThumbColor = ZenyuSecondaryText,
-                    uncheckedTrackColor = ZenyuSurfaceInset,
-                ),
                 modifier = Modifier.testTag("stabilization_master_switch"),
             )
         }
 
-        // Sensor Hardware Capability Notice (never fake 360 accuracy if gyro missing)
+        // Sensor Hardware Capability Notice
         if (!telemetry.capabilities.full360Accurate) {
-            ClaySurface(
-                surfaceColor = ZenyuAmber.copy(alpha = 0.22f),
+            ZenyuCard(
+                containerColor = ZenyuWarningContainer,
+                border = BorderStroke(1.dp, ZenyuTertiary.copy(alpha = 0.35f)),
                 contentPadding = PaddingValues(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.WarningAmber,
                         contentDescription = "Sensor limitation notice",
-                        tint = ZenyuText,
+                        tint = ZenyuOnWarningContainer,
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
@@ -145,17 +145,14 @@ fun StabilizationScreen(
                             "Motion sensors unavailable on this device. Horizon stabilization cannot track rotation."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = ZenyuText,
+                        color = ZenyuOnWarningContainer,
                     )
                 }
             }
         }
 
-        // Live Horizon Attitude Visualizer + Telemetry Readouts
-        ClaySurface(
-            cornerRadius = 28.dp,
-            contentPadding = PaddingValues(18.dp),
-        ) {
+        // 1. Live Horizon Attitude Visualizer + Mahony AHRS Telemetry
+        ZenyuCard(contentPadding = PaddingValues(18.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -166,30 +163,40 @@ fun StabilizationScreen(
                         Icon(
                             imageVector = Icons.Rounded.Sensors,
                             contentDescription = null,
-                            tint = ZenyuPrimary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Mahony AHRS Quaternion Telemetry",
+                            text = "Mahony AHRS Telemetry",
                             style = MaterialTheme.typography.titleMedium,
-                            color = ZenyuText,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Text(
-                        text = "${telemetry.sampleRateHz} Hz",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ZenyuPrimary,
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                    ) {
+                        Text(
+                            text = "${telemetry.sampleRateHz} Hz",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
 
-                ClayInsetBox(
-                    cornerRadius = 22.dp,
+                ZenyuTonalBox(
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(176.dp),
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
+                        val primaryColor = MaterialTheme.colorScheme.primary
+                        val outlineColor = MaterialTheme.colorScheme.outline
+                        val frameColor = if (settings.stabilizationEnabled) ZenyuSuccess else ZenyuTertiary
+
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val cx = size.width / 2f
                             val cy = size.height / 2f
@@ -197,15 +204,15 @@ fun StabilizationScreen(
 
                             // Outer degree ring
                             drawCircle(
-                                color = ZenyuSecondaryText.copy(alpha = 0.25f),
+                                color = outlineColor,
                                 radius = outerR,
                                 center = Offset(cx, cy),
-                                style = Stroke(width = 2.dp.toPx()),
+                                style = Stroke(width = 1.5.dp.toPx()),
                             )
 
                             // Fixed level reference line
                             drawLine(
-                                color = ZenyuPrimary.copy(alpha = 0.5f),
+                                color = primaryColor.copy(alpha = 0.45f),
                                 start = Offset(cx - outerR - 14.dp.toPx(), cy),
                                 end = Offset(cx + outerR + 14.dp.toPx(), cy),
                                 strokeWidth = 1.5.dp.toPx(),
@@ -217,13 +224,13 @@ fun StabilizationScreen(
                                 val boxW = outerR * 0.92f
                                 val boxH = outerR * 1.45f
                                 drawRoundRect(
-                                    color = ZenyuDeepOlive.copy(alpha = 0.22f),
+                                    color = primaryColor.copy(alpha = 0.14f),
                                     topLeft = Offset(cx - boxW / 2f, cy - boxH / 2f),
                                     size = Size(boxW, boxH),
                                     cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
                                 )
                                 drawRoundRect(
-                                    color = ZenyuDeepOlive,
+                                    color = primaryColor,
                                     topLeft = Offset(cx - boxW / 2f, cy - boxH / 2f),
                                     size = Size(boxW, boxH),
                                     cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
@@ -231,9 +238,9 @@ fun StabilizationScreen(
                                 )
                             }
 
-                            // Stabilized Output Frame (compensates device roll!)
+                            // Stabilized Output Frame (shows actual applied stabilization compensation!)
                             val netAngle = if (settings.stabilizationEnabled) {
-                                telemetry.unwrappedRollDegrees + telemetry.compensationDegrees
+                                telemetry.unwrappedRollDegrees + cropMetrics.appliedRotationDeg
                             } else {
                                 telemetry.unwrappedRollDegrees
                             }
@@ -241,14 +248,14 @@ fun StabilizationScreen(
                                 val frameW = outerR * 0.72f
                                 val frameH = outerR * 1.1f
                                 drawRoundRect(
-                                    color = if (settings.stabilizationEnabled) ZenyuMint else ZenyuAmber,
+                                    color = frameColor,
                                     topLeft = Offset(cx - frameW / 2f, cy - frameH / 2f),
                                     size = Size(frameW, frameH),
                                     cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
                                     style = Stroke(width = 2.dp.toPx()),
                                 )
                                 drawLine(
-                                    color = ZenyuAmber,
+                                    color = frameColor,
                                     start = Offset(cx - frameW * 0.45f, cy),
                                     end = Offset(cx + frameW * 0.45f, cy),
                                     strokeWidth = 2.dp.toPx(),
@@ -257,7 +264,6 @@ fun StabilizationScreen(
                             }
                         }
 
-                        // Corner telemetry labels
                         Column(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
@@ -266,12 +272,12 @@ fun StabilizationScreen(
                             Text(
                                 text = "DEVICE ROLL",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ZenyuSecondaryText,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
                                 text = String.format(Locale.US, "%+.1f°", telemetry.rollDegrees),
                                 style = MaterialTheme.typography.titleLarge,
-                                color = ZenyuText,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
 
@@ -282,14 +288,14 @@ fun StabilizationScreen(
                             horizontalAlignment = Alignment.End,
                         ) {
                             Text(
-                                text = "COMPENSATION",
+                                text = "APPLIED LOCK",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ZenyuSecondaryText,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = String.format(Locale.US, "%+.1f°", telemetry.compensationDegrees),
+                                text = String.format(Locale.US, "%+.1f°", cropMetrics.appliedRotationDeg),
                                 style = MaterialTheme.typography.titleLarge,
-                                color = ZenyuPrimary,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -306,13 +312,13 @@ fun StabilizationScreen(
                         modifier = Modifier.weight(1f),
                     )
                     TelemetryMiniChip(
-                        label = "Gyro",
+                        label = "Gyro Rate",
                         value = String.format(Locale.US, "%.2f r/s", telemetry.gyroMagnitudeRadSec),
                         modifier = Modifier.weight(1f),
                     )
                     TelemetryMiniChip(
-                        label = "Crop Zoom",
-                        value = String.format(Locale.US, "%.2f×", frameMetrics.appliedCropScale),
+                        label = "Sensor Frame",
+                        value = "${cropMetrics.frameWidth}×${cropMetrics.frameHeight}",
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -322,79 +328,63 @@ fun StabilizationScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    ClayButton(
+                    Button(
                         onClick = { viewModel.calibrateSensors() },
-                        containerColor = ZenyuPrimary,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("calibrate_sensors_button"),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.CenterFocusStrong,
-                                contentDescription = null,
-                                tint = ZenyuWhite,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Calibrate Zero",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ZenyuWhite,
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.CenterFocusStrong,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Calibrate Zero", style = MaterialTheme.typography.labelLarge)
                     }
 
-                    ClayButton(
+                    OutlinedButton(
                         onClick = { viewModel.resetCalibration() },
-                        containerColor = ZenyuSurface,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("reset_calibration_button"),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.RestartAlt,
-                                contentDescription = null,
-                                tint = ZenyuDeepOlive,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Reset Bias",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ZenyuDeepOlive,
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Reset Bias", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
 
-        // Stabilization Mode Selector (Mode A, B, C)
+        // 2. Stabilization Mode Selector
         Text(
             text = "Stabilization Mode",
             style = MaterialTheme.typography.titleLarge,
-            color = ZenyuText,
+            color = MaterialTheme.colorScheme.onSurface,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StabilizationMode.entries.forEachIndexed { index, mode ->
+            StabilizationMode.entries.forEach { mode ->
                 val selected = settings.stabilizationMode == mode
-                val prefix = when (index) {
-                    0 -> "Mode A"
-                    1 -> "Mode B"
-                    else -> "Mode C"
-                }
-                ClaySurface(
-                    cornerRadius = 22.dp,
-                    surfaceColor = if (selected) ZenyuMint.copy(alpha = 0.42f) else ZenyuSurface,
-                    elevation = if (selected) 10.dp else 5.dp,
+                ZenyuClickableCard(
+                    onClick = { viewModel.setStabilizationMode(mode) },
+                    shape = MaterialTheme.shapes.large,
+                    containerColor = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    elevation = if (selected) 3.dp else 1.dp,
                     contentPadding = PaddingValues(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable { viewModel.setStabilizationMode(mode) }
                         .testTag("mode_card_${mode.id}"),
                 ) {
                     Row(
@@ -404,53 +394,62 @@ fun StabilizationScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "$prefix — ${mode.title}",
+                                text = mode.title,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                color = ZenyuText,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = mode.description,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = ZenyuSecondaryText,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Selected mode",
-                                tint = ZenyuDeepOlive,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .border(1.5.dp, ZenyuSecondaryText.copy(alpha = 0.4f), CircleShape)
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Icon(
+                            imageVector = if (selected) {
+                                Icons.Rounded.CheckCircle
+                            } else {
+                                Icons.Rounded.RadioButtonUnchecked
+                            },
+                            contentDescription = if (selected) "Selected mode" else "Select mode",
+                            tint = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            },
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
             }
         }
 
-        // Strength, Smoothing, and Crop Margin Sliders
-        ClaySurface(
-            cornerRadius = 24.dp,
-            contentPadding = PaddingValues(18.dp),
-        ) {
+        // 3. Sensor Stabilization Tuning (cleanly separated from Crop Margin!)
+        ZenyuCard(contentPadding = PaddingValues(18.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(
-                    text = "Engine Tuning & Crop Guard",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ZenyuText,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Sensor Stabilization Tuning",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
 
-                // Strength Slider
+                // Stabilization Strength Slider
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -459,28 +458,28 @@ fun StabilizationScreen(
                         Text(
                             text = "Stabilization Strength",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = ZenyuText,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             text = "${(settings.stabilizationStrength * 100).roundToInt()}%",
                             style = MaterialTheme.typography.labelLarge,
-                            color = ZenyuPrimary,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    Text(
+                        text = "Controls how much gyro/AHRS roll compensation is applied",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Slider(
                         value = settings.stabilizationStrength,
                         onValueChange = { viewModel.setStabilizationStrength(it) },
                         valueRange = 0f..1f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = ZenyuDeepOlive,
-                            activeTrackColor = ZenyuPrimary,
-                            inactiveTrackColor = ZenyuSurfaceInset,
-                        ),
                         modifier = Modifier.testTag("strength_slider"),
                     )
                 }
 
-                // Smoothing Slider
+                // Motion Smoothing Slider
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -489,55 +488,220 @@ fun StabilizationScreen(
                         Text(
                             text = "Motion Smoothing",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = ZenyuText,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             text = "${(settings.stabilizationSmoothing * 100).roundToInt()}%",
                             style = MaterialTheme.typography.labelLarge,
-                            color = ZenyuPrimary,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
+                    Text(
+                        text = "Applies dt-normalized quaternion damping for cinematic glide",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Slider(
                         value = settings.stabilizationSmoothing,
                         onValueChange = { viewModel.setStabilizationSmoothing(it) },
                         valueRange = 0f..1f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = ZenyuDeepOlive,
-                            activeTrackColor = ZenyuPrimary,
-                            inactiveTrackColor = ZenyuSurfaceInset,
-                        ),
                         modifier = Modifier.testTag("smoothing_slider"),
                     )
                 }
+            }
+        }
 
-                // Crop Margin Budget Slider
+        // 4. Advanced Dynamic Crop Engine & Max Crop Margin
+        ZenyuCard(contentPadding = PaddingValues(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Crop,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Dynamic Crop Engine",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Surface(
+                        color = if (cropMetrics.marginExceeded) {
+                            ZenyuWarningContainer
+                        } else {
+                            ZenyuSuccessContainer
+                        },
+                        shape = MaterialTheme.shapes.small,
+                    ) {
+                        Text(
+                            text = if (cropMetrics.marginExceeded) "Margin Capped" else "Edge-Safe",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (cropMetrics.marginExceeded) ZenyuOnWarningContainer else ZenyuSuccess,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                // Live Preview of Crop Boundaries
+                CropBoundaryPreviewVisualizer(
+                    metrics = cropMetrics,
+                    stabilizationEnabled = settings.stabilizationEnabled,
+                )
+
+                // Warning Banner when requested stabilization exceeds Max Crop Margin
+                AnimatedVisibility(
+                    visible = settings.stabilizationEnabled && cropMetrics.marginExceeded,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    Surface(
+                        color = ZenyuWarningContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, ZenyuTertiary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("crop_margin_warning_card"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = "Crop margin exceeded",
+                                tint = ZenyuOnWarningContainer,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Requested rotation needs ${
+                                    String.format(Locale.US, "%.1f%%", cropMetrics.requiredCropMarginPercent)
+                                } crop (limit ${
+                                    String.format(Locale.US, "%.1f%%", cropMetrics.maxAllowedMarginPercent)
+                                }). Stabilization gracefully reduced by ${
+                                    String.format(Locale.US, "%.1f°", cropMetrics.correctionReducedDeg)
+                                } to prevent black borders.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ZenyuOnWarningContainer,
+                            )
+                        }
+                    }
+                }
+
+                // 4 Separated Parameter Readout Tiles
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CropMetricTile(
+                        label = "Max Allowed Crop",
+                        primary = String.format(Locale.US, "%.1f%%", cropMetrics.maxAllowedMarginPercent),
+                        secondary = String.format(Locale.US, "%.2f× limit", cropMetrics.maxAllowedCropScale),
+                        modifier = Modifier.weight(1f),
+                    )
+                    CropMetricTile(
+                        label = "Current Dynamic Crop",
+                        primary = String.format(Locale.US, "%.1f%%", cropMetrics.appliedCropMarginPercent),
+                        secondary = String.format(Locale.US, "%.2f× active", cropMetrics.appliedCropScale),
+                        highlightColor = if (cropMetrics.marginExceeded) ZenyuTertiary else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CropMetricTile(
+                        label = "Available Image Margin",
+                        primary = String.format(Locale.US, "+%.1f%%", cropMetrics.availableMarginRemainingPercent),
+                        secondary = if (cropMetrics.availableMarginRemainingPercent < 0.5f) "Limit reached" else "Headroom free",
+                        highlightColor = if (cropMetrics.availableMarginRemainingPercent < 2f) ZenyuTertiary else ZenyuSuccess,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CropMetricTile(
+                        label = "Remaining Usable Area",
+                        primary = String.format(Locale.US, "%.1f%%", cropMetrics.usableImageAreaPercent),
+                        secondary = "${cropMetrics.effectiveOutputWidthPx}×${cropMetrics.effectiveOutputHeightPx} px",
+                        highlightColor = ZenyuSuccess,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                // Dedicated Max Crop Margin Slider (shows % + Min / 360° Threshold / Max supported)
+                val minMargin = cropMetrics.minSupportedMarginPercent
+                val maxMargin = cropMetrics.maxSupportedMarginPercent.coerceAtLeast(minMargin + 5f)
+                val currentMargin = DynamicCropEngine.cropScaleToMarginPercent(settings.maxCropScale)
+                    .coerceIn(minMargin, maxMargin)
+
                 Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Max Crop Margin",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "%.1f%% (%.2f×)",
+                                currentMargin,
+                                DynamicCropEngine.marginPercentToCropScale(currentMargin),
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+
+                    Slider(
+                        value = currentMargin,
+                        onValueChange = { viewModel.setMaxCropMarginPercent(it) },
+                        valueRange = minMargin..maxMargin,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        modifier = Modifier.testTag("crop_margin_slider"),
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Max Crop Margin",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = ZenyuText,
+                            text = String.format(Locale.US, "Min %.1f%%", minMargin),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (cropMetrics.full360SupportedByPipeline) {
+                            Text(
+                                text = String.format(
+                                    Locale.US,
+                                    "360° Full Lock: %.1f%%",
+                                    cropMetrics.full360RequiredMarginPercent,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ZenyuSuccess,
+                            )
+                        }
                         Text(
-                            text = String.format(Locale.US, "%.2f×", settings.maxCropScale),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = ZenyuPrimary,
+                            text = String.format(Locale.US, "Max %.1f%%", maxMargin),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Slider(
-                        value = settings.maxCropScale,
-                        onValueChange = { viewModel.setMaxCropScale(it) },
-                        valueRange = 1.15f..2.15f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = ZenyuDeepOlive,
-                            activeTrackColor = ZenyuAmber,
-                            inactiveTrackColor = ZenyuSurfaceInset,
-                        ),
-                        modifier = Modifier.testTag("crop_margin_slider"),
-                    )
                 }
 
                 Row(
@@ -549,21 +713,19 @@ fun StabilizationScreen(
                         Text(
                             text = "Auto-Crop Margin Guard",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = ZenyuText,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Dynamically zooms within margin limit to prevent corner clipping",
+                            text = "Prevents black borders by keeping rotated crop bounds inside sensor frame",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = ZenyuSecondaryText,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Switch(
                         checked = settings.cropGuardEnabled,
                         onCheckedChange = { viewModel.setCropGuardEnabled(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = ZenyuWhite,
-                            checkedTrackColor = ZenyuPrimary,
-                        ),
+                        modifier = Modifier.testTag("crop_guard_switch"),
                     )
                 }
             }
@@ -573,10 +735,171 @@ fun StabilizationScreen(
         Text(
             text = stringResource(R.string.author_credit_footer),
             style = MaterialTheme.typography.bodyMedium,
-            color = ZenyuSecondaryText,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun CropBoundaryPreviewVisualizer(
+    metrics: StabilizationFrameMetrics,
+    stabilizationEnabled: Boolean,
+) {
+    ZenyuTonalBox(
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(190.dp)
+            .testTag("crop_boundary_preview"),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            val primaryColor = MaterialTheme.colorScheme.primary
+            val outlineColor = MaterialTheme.colorScheme.outline
+            val activeCropColor = if (!stabilizationEnabled) {
+                outlineColor
+            } else if (metrics.marginExceeded) {
+                ZenyuTertiary
+            } else {
+                ZenyuSuccess
+            }
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val frameAspect = (metrics.frameWidth.toFloat() / metrics.frameHeight.coerceAtLeast(1).toFloat())
+                    .coerceIn(0.4f, 2.2f)
+                val maxBoxH = size.height * 0.84f
+                val maxBoxW = size.width * 0.84f
+                val outerH: Float
+                val outerW: Float
+                if (maxBoxW / maxBoxH > frameAspect) {
+                    outerH = maxBoxH
+                    outerW = outerH * frameAspect
+                } else {
+                    outerW = maxBoxW
+                    outerH = outerW / frameAspect
+                }
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+
+                // 1. Full sensor frame (rotated gently by applied rotation to show border clearance)
+                val rotDeg = if (stabilizationEnabled) metrics.appliedRotationDeg else 0f
+                rotate(degrees = rotDeg, pivot = Offset(cx, cy)) {
+                    drawRoundRect(
+                        color = outlineColor.copy(alpha = 0.20f),
+                        topLeft = Offset(cx - outerW / 2f, cy - outerH / 2f),
+                        size = Size(outerW, outerH),
+                        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                    )
+                    drawRoundRect(
+                        color = outlineColor,
+                        topLeft = Offset(cx - outerW / 2f, cy - outerH / 2f),
+                        size = Size(outerW, outerH),
+                        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                }
+
+                // 2. Max Allowed Crop Boundary (dashed purple rectangle)
+                val maxCropW = outerW / metrics.maxAllowedCropScale.coerceAtLeast(1f)
+                val maxCropH = outerH / metrics.maxAllowedCropScale.coerceAtLeast(1f)
+                drawRoundRect(
+                    color = primaryColor.copy(alpha = 0.75f),
+                    topLeft = Offset(cx - maxCropW / 2f, cy - maxCropH / 2f),
+                    size = Size(maxCropW, maxCropH),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                    style = Stroke(
+                        width = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
+                    ),
+                )
+
+                // 3. Current Dynamic Crop Window (solid inner usable area)
+                val activeW = outerW / metrics.appliedCropScale.coerceAtLeast(1f)
+                val activeH = outerH / metrics.appliedCropScale.coerceAtLeast(1f)
+                drawRoundRect(
+                    color = activeCropColor.copy(alpha = 0.22f),
+                    topLeft = Offset(cx - activeW / 2f, cy - activeH / 2f),
+                    size = Size(activeW, activeH),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = activeCropColor,
+                    topLeft = Offset(cx - activeW / 2f, cy - activeH / 2f),
+                    size = Size(activeW, activeH),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+            }
+
+            // Legend overlays
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(4.dp)
+            ) {
+                Text(
+                    text = "LIVE CROP BOUNDARIES",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "${metrics.frameWidth}×${metrics.frameHeight} frame",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(
+                    text = "Dashed: Max Limit",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Solid: Active Output",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = activeCropColor,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CropMetricTile(
+    label: String,
+    primary: String,
+    secondary: String,
+    modifier: Modifier = Modifier,
+    highlightColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+) {
+    ZenyuTonalBox(
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PaddingValues(12.dp),
+        modifier = modifier,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = primary,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = highlightColor,
+        )
+        Text(
+            text = secondary,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -587,22 +910,25 @@ private fun TelemetryMiniChip(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    ClayInsetBox(
-        cornerRadius = 14.dp,
+    ZenyuTonalBox(
+        shape = MaterialTheme.shapes.small,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
         modifier = modifier,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = ZenyuSecondaryText,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge,
-                color = ZenyuText,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }

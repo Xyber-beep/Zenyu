@@ -23,8 +23,8 @@ import java.util.concurrent.Executor
 
 /**
  * CameraX SurfaceProcessor backed by EGL14 + OpenGL ES 2.0.
- * Processes camera frames once and renders stabilized output simultaneously
- * to both Preview and VideoCapture (MediaCodec Recorder) surfaces.
+ * Processes camera frames once and renders Dynamic-Crop-protected Horizon Lock output
+ * simultaneously to both Preview and VideoCapture (MediaCodec Recorder) surfaces.
  */
 class HorizonSurfaceProcessor(
     private val sensorFusionEngine: SensorFusionEngine,
@@ -35,6 +35,7 @@ class HorizonSurfaceProcessor(
         val eglSurface: EGLSurface,
         val width: Int,
         val height: Int,
+        val cropEngine: DynamicCropEngine = DynamicCropEngine(),
     )
 
     private val glThread = HandlerThread("ZenyuHorizonGL").apply { start() }
@@ -55,7 +56,7 @@ class HorizonSurfaceProcessor(
     private val outputTexMatrix = FloatArray(16)
 
     @Volatile
-    var maxCropScale: Float = 1.80f
+    var maxCropScale: Float = DynamicCropEngine.DEFAULT_MAX_CROP_SCALE
 
     @Volatile
     var cropGuardEnabled: Boolean = true
@@ -69,6 +70,10 @@ class HorizonSurfaceProcessor(
     private val _frameMetrics = MutableStateFlow(StabilizationFrameMetrics())
     val frameMetrics: StateFlow<StabilizationFrameMetrics> = _frameMetrics.asStateFlow()
 
+    private val _activeFrameDimensions = MutableStateFlow(Pair(1080, 1920))
+    val activeFrameDimensions: StateFlow<Pair<Int, Int>> = _activeFrameDimensions.asStateFlow()
+
+    private var lastFrameTsNs = 0L
     private var lastMetricsEmitNs = 0L
 
     init {
@@ -146,6 +151,9 @@ class HorizonSurfaceProcessor(
                 width = width,
                 height = height,
             )
+            if (width > 0 && height > 0) {
+                _activeFrameDimensions.value = Pair(width, height)
+            }
         }
     }
 
@@ -161,11 +169,20 @@ class HorizonSurfaceProcessor(
             return
         }
         val frameTsNs = surfaceTexture.timestamp
+        val dtSec = if (lastFrameTsNs > 0L && frameTsNs > lastFrameTsNs) {
+            ((frameTsNs - lastFrameTsNs) * 1e-9f).coerceIn(0.001f, 0.25f)
+        } else {
+            1f / 30f
+        }
+        lastFrameTsNs = frameTsNs
+
         surfaceTexture.getTransformMatrix(cameraTexMatrix)
 
         val compensationRad = sensorFusionEngine.getCompensationForTimestamp(frameTsNs)
-        var latestMetrics = StabilizationFrameMetrics()
+        val stabEnabled = sensorFusionEngine.stabilizationEnabled
         val frontCam = isFrontCamera
+        var latestMetrics: StabilizationFrameMetrics? = null
+        var reportedDims: Pair<Int, Int>? = null
 
         for ((_, target) in outputTargets) {
             if (!EGL14.eglMakeCurrent(eglDisplay, target.eglSurface, target.eglSurface, eglContext)) {
@@ -173,11 +190,12 @@ class HorizonSurfaceProcessor(
             }
             target.surfaceOutput.updateTransformMatrix(outputTexMatrix, cameraTexMatrix)
 
+            val isVideoTarget = (target.surfaceOutput.targets and CameraEffect.VIDEO_CAPTURE) != 0
+            val isPreviewTarget = (target.surfaceOutput.targets and CameraEffect.PREVIEW) != 0
+
             // Front camera Preview is mirrored horizontally by CameraX (matches rear screen orientation),
             // whereas unmirrored front VideoCapture requires opposite compensation sign.
-            val isUnmirroredFrontVideo = frontCam &&
-                (target.surfaceOutput.targets and CameraEffect.VIDEO_CAPTURE) != 0 &&
-                (target.surfaceOutput.targets and CameraEffect.PREVIEW) == 0
+            val isUnmirroredFrontVideo = frontCam && isVideoTarget && !isPreviewTarget
             val targetCompensation = if (isUnmirroredFrontVideo) -compensationRad else compensationRad
 
             val drawW = querySurfaceDim(target.eglSurface, EGL14.EGL_WIDTH).let {
@@ -187,17 +205,37 @@ class HorizonSurfaceProcessor(
                 if (it > 0) it else target.height
             }
 
-            val metrics = renderer.drawFrame(
+            val eval = target.cropEngine.evaluate(
+                requestedCompensationRad = targetCompensation,
+                frameWidth = drawW,
+                frameHeight = drawH,
+                userMaxCropScale = maxCropScale,
+                cropGuardEnabled = cropGuardEnabled,
+                stabilizationEnabled = stabEnabled,
+                dtSec = dtSec,
+            )
+
+            renderer.drawFrame(
                 oesTextureId = texId,
                 cameraTransformMatrix = outputTexMatrix,
                 viewportWidth = drawW,
                 viewportHeight = drawH,
-                compensationRad = targetCompensation,
-                maxCropScale = maxCropScale,
-                cropGuardEnabled = cropGuardEnabled,
+                appliedCompensationRad = eval.appliedCompensationRad,
+                appliedCropScale = eval.appliedCropScale,
             )
-            if ((target.surfaceOutput.targets and CameraEffect.PREVIEW) != 0 || latestMetrics.appliedCropScale == 1f) {
-                latestMetrics = metrics
+
+            if (isPreviewTarget || latestMetrics == null) {
+                latestMetrics = if (isUnmirroredFrontVideo) {
+                    eval.metrics.copy(
+                        appliedRotationDeg = -eval.metrics.appliedRotationDeg,
+                        requestedRotationDeg = -eval.metrics.requestedRotationDeg,
+                    )
+                } else {
+                    eval.metrics
+                }
+            }
+            if ((isVideoTarget || reportedDims == null) && drawW > 0 && drawH > 0) {
+                reportedDims = Pair(drawW, drawH)
             }
             EGLExt.eglPresentationTimeANDROID(eglDisplay, target.eglSurface, frameTsNs)
             EGL14.eglSwapBuffers(eglDisplay, target.eglSurface)
@@ -207,7 +245,12 @@ class HorizonSurfaceProcessor(
 
         if (frameTsNs - lastMetricsEmitNs >= 32_000_000L || lastMetricsEmitNs == 0L) {
             lastMetricsEmitNs = frameTsNs
-            _frameMetrics.value = latestMetrics
+            latestMetrics?.let { _frameMetrics.value = it }
+            reportedDims?.let {
+                if (_activeFrameDimensions.value != it) {
+                    _activeFrameDimensions.value = it
+                }
+            }
         }
     }
 

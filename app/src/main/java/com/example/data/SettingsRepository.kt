@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.sensor.StabilizationMode
+import com.example.stabilization.DynamicCropEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -42,11 +43,12 @@ data class ZenyuSettings(
     val stabilizationMode: StabilizationMode = StabilizationMode.LOCK_360,
     val stabilizationStrength: Float = 1.0f,
     val stabilizationSmoothing: Float = 0.35f,
-    val maxCropScale: Float = 1.80f,
+    val maxCropScale: Float = DynamicCropEngine.DEFAULT_MAX_CROP_SCALE,
     val cropGuardEnabled: Boolean = true,
     val showHorizonOverlay: Boolean = true,
     val recordAudio: Boolean = true,
     val highSensitivitySensorRate: Boolean = true,
+    val useDynamicColor: Boolean = false,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -63,6 +65,7 @@ class SettingsRepository(private val context: Context) {
         val HORIZON_OVERLAY = booleanPreferencesKey("horizon_overlay")
         val RECORD_AUDIO = booleanPreferencesKey("record_audio")
         val HIGH_SENSITIVITY_SENSOR = booleanPreferencesKey("high_sensitivity_sensor")
+        val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
     }
 
     val settingsFlow: Flow<ZenyuSettings> = context.zenyuDataStore.data.map { prefs ->
@@ -80,11 +83,16 @@ class SettingsRepository(private val context: Context) {
                 ?: StabilizationMode.LOCK_360,
             stabilizationStrength = (prefs[Keys.STAB_STRENGTH] ?: 1.0f).coerceIn(0f, 1f),
             stabilizationSmoothing = (prefs[Keys.STAB_SMOOTHING] ?: 0.35f).coerceIn(0f, 1f),
-            maxCropScale = (prefs[Keys.MAX_CROP_SCALE] ?: 1.80f).coerceIn(1.1f, 2.2f),
+            maxCropScale = (prefs[Keys.MAX_CROP_SCALE] ?: DynamicCropEngine.DEFAULT_MAX_CROP_SCALE)
+                .coerceIn(
+                    DynamicCropEngine.MIN_SUPPORTED_CROP_SCALE,
+                    DynamicCropEngine.MAX_PIPELINE_CROP_SCALE,
+                ),
             cropGuardEnabled = prefs[Keys.CROP_GUARD] ?: true,
             showHorizonOverlay = prefs[Keys.HORIZON_OVERLAY] ?: true,
             recordAudio = prefs[Keys.RECORD_AUDIO] ?: true,
             highSensitivitySensorRate = prefs[Keys.HIGH_SENSITIVITY_SENSOR] ?: true,
+            useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
         )
     }
 
@@ -113,7 +121,12 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setMaxCropScale(scale: Float) {
-        context.zenyuDataStore.edit { it[Keys.MAX_CROP_SCALE] = scale.coerceIn(1.1f, 2.2f) }
+        context.zenyuDataStore.edit {
+            it[Keys.MAX_CROP_SCALE] = scale.coerceIn(
+                DynamicCropEngine.MIN_SUPPORTED_CROP_SCALE,
+                DynamicCropEngine.MAX_PIPELINE_CROP_SCALE,
+            )
+        }
     }
 
     suspend fun setCropGuardEnabled(enabled: Boolean) {
@@ -130,6 +143,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setHighSensitivitySensorRate(enabled: Boolean) {
         context.zenyuDataStore.edit { it[Keys.HIGH_SENSITIVITY_SENSOR] = enabled }
+    }
+
+    suspend fun setUseDynamicColor(enabled: Boolean) {
+        context.zenyuDataStore.edit { it[Keys.USE_DYNAMIC_COLOR] = enabled }
     }
 
     suspend fun resetAll() {
